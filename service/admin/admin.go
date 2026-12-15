@@ -1,0 +1,803 @@
+package adminService
+
+import (
+	"app/gconst"
+	"app/gdbmodel"
+	"context"
+	"errors"
+	"sort"
+	"template-admin/errcode"
+	"template-admin/repo"
+	"template-admin/svc"
+	"time"
+
+	"github.com/bytedance/sonic"
+	"github.com/xcodego/shark/sharkauth"
+	"github.com/xcodego/shark/sharkdb"
+	"github.com/xcodego/shark/sharksql"
+	"github.com/xcodego/shark/sharkutils"
+	"github.com/xcodego/shark/sharkverify"
+	"gorm.io/gorm"
+)
+
+type AdminService struct {
+	svc  *svc.Context
+	repo *repo.Repo
+}
+
+func NewAdminService(svc *svc.Context, repo *repo.Repo) *AdminService {
+	return &AdminService{svc: svc, repo: repo}
+}
+
+// AdminUserLogin 校验账号后签发会话；同时返回 Token 供 handler 写入上下文（如写操作日志）。
+func (s *AdminService) AdminUserLogin(ctx context.Context, req *AdminUserLoginReq) (*AdminUserLoginResp, *svc.Token, error) {
+	if req.Account == "" || req.Password == "" {
+		return nil, nil, errcode.InvalidParams.WithData("账号或密码不能为空")
+	}
+	verifyCode, _ := ctx.Value(gconst.VerifyCode).(string)
+
+	var user gdbmodel.XAdminUser
+	err := s.svc.Db.Where(sharksql.Eq(gconst.Account, req.Account)).Take(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil, errcode.UserNotFound
+	}
+	if err != nil {
+		return nil, nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	if user.State != gconst.StateEnable {
+		return nil, nil, errcode.UserDisabled
+	}
+	if !sharkutils.BcryptCheck(user.Password, req.Password) {
+		return nil, nil, errcode.PasswordError
+	}
+	// 生产且已绑定时才验 TOTP；开发环境跳过真实校验，但 handler 仍要求带 header，与前端契约一致。
+	if user.VerifySecret != "" && s.svc.Env == gconst.Prod && !sharkverify.VerifyCode(user.VerifySecret, verifyCode) {
+		return nil, nil, errcode.VerifyCodeError
+	}
+
+	var role gdbmodel.XAdminRole
+	err = s.svc.Db.Where(sharksql.Eq(gconst.MerchantId, user.MerchantID)).
+		Where(sharksql.Eq(gconst.RoleName, user.RoleName)).
+		Take(&role).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil, errcode.RoleNotFound
+	}
+	if err != nil {
+		return nil, nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	if role.State != int32(gconst.StateEnable) {
+		return nil, nil, errcode.RoleDisabled
+	}
+
+	// 以角色表为准回填 role_id，避免鉴权 Redis key 使用到历史遗留的 0。
+	roleID := int(role.ID)
+	if int(user.RoleID) != roleID {
+		_ = s.svc.Db.Table(gconst.XAdminUser).
+			Where(sharksql.Eq(gconst.Id, user.ID)).
+			Update(gconst.RoleId, roleID).Error
+		user.RoleID = int32(roleID)
+	}
+
+	// 商户账号额外校验商户状态，避免禁用商户下账号仍可登录。
+	if user.MerchantID != gconst.AdminMerchantId {
+		var merchant gdbmodel.XMerchant
+		err = s.svc.Db.Where(sharksql.Eq(gconst.MerchantId, user.MerchantID)).Take(&merchant).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil, errcode.MerchantNotFound
+		}
+		if err != nil {
+			return nil, nil, errcode.UnKnownError.WithData(err.Error())
+		}
+		if merchant.State != gconst.StateEnable {
+			return nil, nil, errcode.MerchantDisabled
+		}
+	}
+
+	token := svc.NewToken(int(user.ID))
+	token.Account = user.Account
+	token.MerchantId = int(user.MerchantID)
+	token.RoleId = roleID
+	token.VerifySecret = user.VerifySecret
+	if err := token.Save(s.svc); err != nil {
+		return nil, nil, errcode.UnKnownError.WithData(err.Error())
+	}
+
+	ip, _ := ctx.Value(gconst.Ip).(string)
+	loginTime := time.Now()
+	err = s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.Id, user.ID)).Updates(map[string]any{
+		gconst.LoginIp:    ip,
+		gconst.LoginTime:  loginTime,
+		gconst.LoginCount: gorm.Expr(sharksql.Add(gconst.LoginCount, 1)),
+	}).Error
+	if err != nil {
+		return nil, nil, errcode.UnKnownError.WithData(err.Error())
+	}
+
+	return &AdminUserLoginResp{
+		Token:      token.Token,
+		UserId:     token.UserId,
+		Account:    token.Account,
+		MerchantId: token.MerchantId,
+		RoleId:     token.RoleId,
+		RoleName:   user.RoleName,
+		LoginTime:  loginTime,
+		LoginIp:    ip,
+		LoginCount: int(user.LoginCount) + 1,
+	}, token, nil
+}
+
+func (s *AdminService) AdminUserLogout(ctx context.Context, req *AdminUserLogoutReq) (*AdminUserLogoutResp, error) {
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+	if err := token.Delete(s.svc); err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	return &AdminUserLogoutResp{}, nil
+}
+
+func (s *AdminService) AdminUserAuth(ctx context.Context, req *AdminUserAuthReq) (*AdminUserAuthResp, error) {
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+	var value string
+	err := s.svc.Db.Table(gconst.XAdminRole).
+		Where(sharksql.Eq(gconst.MerchantId, token.MerchantId)).
+		Where(sharksql.Eq(gconst.Id, token.RoleId)).
+		Pluck(gconst.RoleData, &value).Error
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	result := &AdminUserAuthResp{
+		RoleData: make([]*sharkauth.AuthNode, 0),
+	}
+	if value == "" {
+		return result, nil
+	}
+	if err = sonic.Unmarshal([]byte(value), &result.RoleData); err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	return result, nil
+}
+
+// getRoleChildren BFS 收集本商户下所有下级角色 id，用于限制只能管理下级账号。
+func (s *AdminService) getRoleChildren(merchantId int, roleId int) []int {
+	roleIds := []int{}
+	parents := []int{roleId}
+	for len(parents) > 0 {
+		var children []gdbmodel.XAdminRole
+		err := s.svc.Db.Table(gconst.XAdminRole).
+			Where(sharksql.Eq(gconst.MerchantId, merchantId)).
+			Where(sharksql.In(gconst.ParentId, parents)).
+			Find(&children).Error
+		if err != nil {
+			return roleIds
+		}
+		parents = parents[:0]
+		for _, child := range children {
+			id := int(child.ID)
+			roleIds = append(roleIds, id)
+			parents = append(parents, id)
+		}
+	}
+	return roleIds
+}
+
+func (s *AdminService) AdminRoleOptions(ctx context.Context, req *AdminRoleOptionsReq) (*AdminRoleOptionsResp, error) {
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+	req.MerchantId = s.svc.TrimMerchantId(token.MerchantId, req.MerchantId)
+
+	var roles []gdbmodel.XAdminRole
+	roleIds := s.getRoleChildren(token.MerchantId, token.RoleId)
+	if len(roleIds) > 0 {
+		db := sharkdb.NewTableWithReq(s.svc.Db.Table(gconst.XAdminRole), req).In(gconst.Id, roleIds)
+		err := db.Gorm().Find(&roles).Error
+		if err != nil {
+			return nil, errcode.UnKnownError.WithData(err.Error())
+		}
+	}
+	var self gdbmodel.XAdminRole
+	err := s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.Id, token.RoleId)).Take(&self).Error
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	roles = append(roles, self)
+
+	merchantRoles := []gdbmodel.XAdminRole{}
+	if token.MerchantId == gconst.AdminMerchantId {
+		// 总后台无授权商户裁剪，可读全部商户角色。
+		db := sharkdb.NewTableWithReq(s.svc.Db.Table(gconst.XAdminRole), req).Ne(gconst.MerchantId, gconst.AdminMerchantId)
+		err := db.Gorm().Find(&merchantRoles).Error
+		if err != nil {
+			return nil, errcode.UnKnownError.WithData(err.Error())
+		}
+	}
+
+	resp := &AdminRoleOptionsResp{Data: make([]RoleOptionItem, 0)}
+	appendRole := func(role gdbmodel.XAdminRole) {
+		if role.State != int32(gconst.StateEnable) {
+			return
+		}
+		if req.MerchantId != nil && *req.MerchantId != int(role.MerchantID) {
+			return
+		}
+		resp.Data = append(resp.Data, RoleOptionItem{
+			RoleId:   int(role.ID),
+			ParentId: int(role.ParentID),
+			Parent:   role.Parent,
+			RoleName: role.RoleName,
+			State:    int(role.State),
+		})
+	}
+	for _, role := range roles {
+		appendRole(role)
+	}
+	for _, role := range merchantRoles {
+		appendRole(role)
+	}
+	return resp, nil
+}
+
+// getRoleSubtree 返回以 roleId 为根的子树 id（含自身），限定同商户。
+func (s *AdminService) getRoleSubtree(merchantId int, roleId int) []int {
+	return append([]int{roleId}, s.getRoleChildren(merchantId, roleId)...)
+}
+
+func (s *AdminService) kickUsersByRoleId(roleId int) {
+	var users []gdbmodel.XAdminUser
+	err := s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.RoleId, roleId)).Find(&users).Error
+	if err != nil {
+		return
+	}
+	for _, user := range users {
+		_ = svc.DeleteToken(s.svc, int(user.ID))
+	}
+}
+
+func (s *AdminService) AdminRoleList(ctx context.Context, req *AdminRoleListReq) (*AdminRoleListResp, error) {
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+	req.MerchantIds = s.svc.TrimMerchantIds(token.MerchantId, req.MerchantIds)
+
+	roles := []gdbmodel.XAdminRole{}
+	if req.RoleId != nil && *req.RoleId > 0 {
+		var root gdbmodel.XAdminRole
+		err := s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.Id, *req.RoleId)).Take(&root).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errcode.RoleNotFound
+		}
+		if err != nil {
+			return nil, errcode.UnKnownError.WithData(err.Error())
+		}
+		children := s.getRoleChildren(token.MerchantId, token.RoleId)
+		// 查自己或下级子树；总后台查其他商户角色时跳过同商户下级限制。
+		if int(root.MerchantID) == token.MerchantId {
+			if int(root.ID) != token.RoleId && !containsInt(children, int(root.ID)) {
+				return nil, errcode.IllegalOperation.WithData("只能查看自己或下级角色")
+			}
+		} else if token.MerchantId != gconst.AdminMerchantId {
+			return nil, errcode.IllegalOperation.WithData("只能查看本商户角色")
+		}
+		subtreeIds := s.getRoleSubtree(int(root.MerchantID), int(root.ID))
+		err = s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.In(gconst.Id, subtreeIds)).Find(&roles).Error
+		if err != nil {
+			return nil, errcode.UnKnownError.WithData(err.Error())
+		}
+	} else {
+		roleIds := s.getRoleSubtree(token.MerchantId, token.RoleId)
+		if len(roleIds) > 0 {
+			var own []gdbmodel.XAdminRole
+			err := s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.In(gconst.Id, roleIds)).Find(&own).Error
+			if err != nil {
+				return nil, errcode.UnKnownError.WithData(err.Error())
+			}
+			roles = append(roles, own...)
+		}
+		if token.MerchantId == gconst.AdminMerchantId {
+			var merchantRoles []gdbmodel.XAdminRole
+			err := s.svc.Db.Table(gconst.XAdminRole).
+				Where(sharksql.Neq(gconst.MerchantId, gconst.AdminMerchantId)).
+				Find(&merchantRoles).Error
+			if err != nil {
+				return nil, errcode.UnKnownError.WithData(err.Error())
+			}
+			roles = append(roles, merchantRoles...)
+		}
+	}
+
+	unique := make(map[int64]gdbmodel.XAdminRole, len(roles))
+	for _, role := range roles {
+		unique[role.ID] = role
+	}
+	resp := &AdminRoleListResp{Data: make([]gdbmodel.XAdminRole, 0, len(unique))}
+	for _, role := range unique {
+		if len(req.MerchantIds) > 0 && !containsInt(req.MerchantIds, int(role.MerchantID)) {
+			continue
+		}
+		resp.Data = append(resp.Data, role)
+	}
+	sort.Slice(resp.Data, func(i, j int) bool {
+		return resp.Data[i].CreateTime.After(resp.Data[j].CreateTime)
+	})
+	return resp, nil
+}
+
+func (s *AdminService) AdminRoleCreate(ctx context.Context, req *AdminRoleCreateReq) (*AdminRoleCreateResp, error) {
+	if req.ParentId <= 0 {
+		return nil, errcode.InvalidParams.WithData("上级角色不能为空")
+	}
+	if req.RoleName == "" {
+		return nil, errcode.InvalidParams.WithData("角色名称不能为空")
+	}
+	if req.State != gconst.StateEnable && req.State != gconst.StateDisable {
+		return nil, errcode.InvalidParams.WithData("状态无效")
+	}
+
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+	if token.MerchantId != gconst.AdminMerchantId {
+		req.MerchantId = token.MerchantId
+	}
+	if req.MerchantId <= 0 {
+		return nil, errcode.InvalidParams.WithData("商户ID不能为空")
+	}
+
+	var parent gdbmodel.XAdminRole
+	err := s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.Id, req.ParentId)).Take(&parent).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errcode.RoleNotFound.WithData("上级角色不存在")
+	}
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	if parent.State != int32(gconst.StateEnable) {
+		return nil, errcode.RoleDisabled.WithData("上级角色已禁用")
+	}
+	if int(parent.MerchantID) != req.MerchantId {
+		return nil, errcode.IllegalOperation.WithData("上级角色不属于该商户")
+	}
+
+	if err := validateRoleParentScope(token, req.ParentId); err != nil {
+		return nil, err
+	}
+
+	roleData, err := pruneRoleDataJSON(parent.RoleData, req.RoleData)
+	if err != nil {
+		return nil, err
+	}
+	parentName := parent.RoleName
+	if req.Parent != "" {
+		parentName = req.Parent
+	}
+
+	err = s.svc.Db.Table(gconst.XAdminRole).Create(map[string]any{
+		gconst.Id:         sharkutils.RandNum(100000, 999999),
+		gconst.MerchantId: req.MerchantId,
+		gconst.ParentId:   req.ParentId,
+		gconst.Parent:     parentName,
+		gconst.RoleName:   req.RoleName,
+		gconst.RoleData:   roleData,
+		gconst.Memo:       req.Memo,
+		gconst.State:      req.State,
+	}).Error
+	if sharksql.IsDuplicateKeyError(err) {
+		return nil, errcode.RoleAlreadyExists
+	}
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	return &AdminRoleCreateResp{}, nil
+}
+
+func (s *AdminService) AdminRoleUpdate(ctx context.Context, req *AdminRoleUpdateReq) (*AdminRoleUpdateResp, error) {
+	if req.Id <= 0 {
+		return nil, errcode.InvalidParams.WithData("角色Id不能为空")
+	}
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+	if req.Id == token.RoleId {
+		return nil, errcode.IllegalOperation.WithData("不能修改自己的角色")
+	}
+
+	var role gdbmodel.XAdminRole
+	err := s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.Id, req.Id)).Take(&role).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errcode.RoleNotFound
+	}
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	if role.RoleName == "超级管理员" {
+		return nil, errcode.IllegalOperation.WithData("不能修改超级管理员")
+	}
+
+	children := s.getRoleChildren(token.MerchantId, token.RoleId)
+	if err := validateRoleManageScope(token, children, int(role.MerchantID), int(role.ID), "修改"); err != nil {
+		return nil, err
+	}
+	if req.MerchantId != nil && *req.MerchantId != int(role.MerchantID) {
+		return nil, errcode.IllegalOperation.WithData("不能修改角色所属商户")
+	}
+	if req.State != nil && *req.State != gconst.StateEnable && *req.State != gconst.StateDisable {
+		return nil, errcode.InvalidParams.WithData("状态无效")
+	}
+
+	data := sharksql.ToUpdateData(req)
+	if data == nil {
+		data = map[string]any{}
+	}
+	delete(data, gconst.MerchantId)
+	delete(data, "id")
+
+	if req.RoleData != nil {
+		var parent gdbmodel.XAdminRole
+		err = s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.Id, role.ParentID)).Take(&parent).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errcode.RoleNotFound.WithData("上级角色不存在")
+		}
+		if err != nil {
+			return nil, errcode.UnKnownError.WithData(err.Error())
+		}
+		roleData, pruneErr := pruneRoleDataJSON(parent.RoleData, *req.RoleData)
+		if pruneErr != nil {
+			return nil, pruneErr
+		}
+		data[gconst.RoleData] = roleData
+	}
+	if len(data) == 0 {
+		return &AdminRoleUpdateResp{}, nil
+	}
+
+	rename := ""
+	if req.RoleName != nil && *req.RoleName != "" && *req.RoleName != role.RoleName {
+		rename = *req.RoleName
+	}
+
+	err = s.svc.Db.Transaction(func(tx *gorm.DB) error {
+		// 改名时同步子角色 parent 冗余字段与账号 role_name，避免列表/鉴权展示滞后。
+		if rename != "" {
+			if err := tx.Table(gconst.XAdminRole).
+				Where(sharksql.Eq(gconst.ParentId, req.Id)).
+				Update(gconst.Parent, rename).Error; err != nil {
+				return err
+			}
+			if err := tx.Table(gconst.XAdminUser).
+				Where(sharksql.Eq(gconst.RoleId, req.Id)).
+				Update(gconst.RoleName, rename).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.Id, req.Id)).Updates(data).Error
+	})
+	if sharksql.IsDuplicateKeyError(err) {
+		return nil, errcode.RoleAlreadyExists
+	}
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+
+	if req.RoleData != nil || req.State != nil || rename != "" {
+		s.kickUsersByRoleId(req.Id)
+	}
+	return &AdminRoleUpdateResp{}, nil
+}
+
+func (s *AdminService) AdminRoleDelete(ctx context.Context, req *AdminRoleDeleteReq) (*AdminRoleDeleteResp, error) {
+	if req.Id <= 0 {
+		return nil, errcode.InvalidParams.WithData("角色Id不能为空")
+	}
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+	if req.Id == token.RoleId {
+		return nil, errcode.IllegalOperation.WithData("不能删除自己的角色")
+	}
+
+	var role gdbmodel.XAdminRole
+	err := s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.Id, req.Id)).Take(&role).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errcode.RoleNotFound
+	}
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	if role.Parent == "" || role.ParentID == 0 {
+		return nil, errcode.IllegalOperation.WithData("不能删除根角色")
+	}
+	if role.RoleName == "超级管理员" {
+		return nil, errcode.IllegalOperation.WithData("不能删除超级管理员")
+	}
+
+	children := s.getRoleChildren(token.MerchantId, token.RoleId)
+	if err := validateRoleManageScope(token, children, int(role.MerchantID), int(role.ID), "删除"); err != nil {
+		return nil, err
+	}
+
+	var childCount int64
+	err = s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.ParentId, req.Id)).Count(&childCount).Error
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	if childCount > 0 {
+		return nil, errcode.RoleHasChildren
+	}
+
+	var userCount int64
+	err = s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.RoleId, req.Id)).Count(&userCount).Error
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	if userCount > 0 {
+		return nil, errcode.RoleInUse
+	}
+
+	err = s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.Id, req.Id)).Delete(nil).Error
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	return &AdminRoleDeleteResp{}, nil
+}
+
+func (s *AdminService) AdminUserList(ctx context.Context, req *AdminUserListReq) (*AdminUserListResp, error) {
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+	req.MerchantIds = s.svc.TrimMerchantIds(token.MerchantId, req.MerchantIds)
+
+	users := []gdbmodel.XAdminUser{}
+	roleIds := s.getRoleChildren(token.MerchantId, token.RoleId)
+	if len(roleIds) > 0 {
+		var children []gdbmodel.XAdminUser
+		db := sharkdb.NewTableWithReq(s.svc.Db.Table(gconst.XAdminUser), req).In(gconst.RoleId, roleIds)
+		err := db.Gorm().Find(&children).Error
+		if err != nil {
+			return nil, errcode.UnKnownError.WithData(err.Error())
+		}
+		users = append(users, children...)
+	}
+	if token.MerchantId == gconst.AdminMerchantId {
+		var children []gdbmodel.XAdminUser
+		db := sharkdb.NewTableWithReq(s.svc.Db.Table(gconst.XAdminUser), req).Ne(gconst.MerchantId, gconst.AdminMerchantId)
+		err := db.Gorm().Find(&children).Error
+		if err != nil {
+			return nil, errcode.UnKnownError.WithData(err.Error())
+		}
+		users = append(users, children...)
+	}
+
+	uniqueUsers := make(map[int64]gdbmodel.XAdminUser)
+	for _, user := range users {
+		uniqueUsers[user.ID] = user
+	}
+	users = make([]gdbmodel.XAdminUser, 0, len(uniqueUsers))
+	for _, user := range uniqueUsers {
+		users = append(users, user)
+	}
+	sort.Slice(users, func(i, j int) bool {
+		return users[i].CreateTime.After(users[j].CreateTime)
+	})
+
+	resp := AdminUserListResp{Data: make([]gdbmodel.XAdminUser, 0)}
+	for _, user := range users {
+		if len(req.MerchantIds) > 0 && !containsInt(req.MerchantIds, int(user.MerchantID)) {
+			continue
+		}
+		if req.Account != nil && user.Account != *req.Account {
+			continue
+		}
+		user.Password = ""
+		user.VerifySecret = ""
+		resp.Data = append(resp.Data, user)
+	}
+	return &resp, nil
+}
+
+func (s *AdminService) AdminUserCreate(ctx context.Context, req *AdminUserCreateReq) (*AdminUserCreateResp, error) {
+	if req.MerchantId == 0 {
+		return nil, errcode.InvalidParams.WithData("商户ID不能为空")
+	}
+	if req.Account == "" {
+		return nil, errcode.InvalidParams.WithData("账号不能为空")
+	}
+	if req.Password == "" {
+		return nil, errcode.InvalidParams.WithData("密码不能为空")
+	}
+	if req.RoleId == 0 {
+		return nil, errcode.InvalidParams.WithData("角色ID不能为空")
+	}
+	if req.RoleName == "" {
+		return nil, errcode.InvalidParams.WithData("角色不能为空")
+	}
+
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+	if token.MerchantId != gconst.AdminMerchantId {
+		req.MerchantId = token.MerchantId
+	}
+
+	roleIds := s.getRoleChildren(token.MerchantId, token.RoleId)
+	var role gdbmodel.XAdminRole
+	err := s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.Id, req.RoleId)).Take(&role).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errcode.RoleNotFound
+	}
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	if role.State != int32(gconst.StateEnable) {
+		return nil, errcode.RoleDisabled.WithData("角色已禁用")
+	}
+	if role.MerchantID != int32(req.MerchantId) {
+		return nil, errcode.IllegalOperation.WithData("角色不属于该商户")
+	}
+	if err := validateAdminUserScope(token, roleIds, req.MerchantId, req.RoleId, "添加"); err != nil {
+		return nil, err
+	}
+
+	secret, qrcode := sharkverify.NewSecret("验证码", req.Account)
+	err = s.svc.Db.Table(gconst.XAdminUser).Create(map[string]any{
+		gconst.Id:           sharkutils.RandNum(100000, 999999),
+		gconst.MerchantId:   req.MerchantId,
+		gconst.Account:      req.Account,
+		gconst.Password:     sharkutils.BcryptHash(req.Password),
+		gconst.RoleId:       req.RoleId,
+		gconst.RoleName:     role.RoleName,
+		gconst.State:        req.State,
+		gconst.Memo:         req.Memo,
+		gconst.VerifySecret: secret,
+	}).Error
+	if sharksql.IsDuplicateKeyError(err) {
+		return nil, errcode.AccountAlreadyExists
+	}
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	return &AdminUserCreateResp{QRCode: qrcode, Secret: secret}, nil
+}
+
+func (s *AdminService) AdminUserUpdate(ctx context.Context, req *AdminUserUpdateReq) (*AdminUserUpdateResp, error) {
+	if req.Id == 0 {
+		return nil, errcode.InvalidParams.WithData("用户Id不能为空")
+	}
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+
+	var user gdbmodel.XAdminUser
+	err := s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.Id, req.Id)).Take(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errcode.UserNotFound
+	}
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+
+	roleIds := s.getRoleChildren(token.MerchantId, token.RoleId)
+	if err := validateAdminUserScope(token, roleIds, int(user.MerchantID), int(user.RoleID), "修改"); err != nil {
+		return nil, err
+	}
+
+	merchantId, roleId := int(user.MerchantID), int(user.RoleID)
+	if req.MerchantId != nil {
+		merchantId = *req.MerchantId
+	}
+	if req.RoleId != nil {
+		roleId = *req.RoleId
+	}
+
+	data := sharksql.ToUpdateData(req)
+	if data == nil {
+		data = map[string]any{}
+	}
+	if req.Password != nil && *req.Password != "" {
+		data[gconst.Password] = sharkutils.BcryptHash(*req.Password)
+	}
+	if req.MerchantId != nil || req.RoleId != nil || req.RoleName != nil {
+		if merchantId <= 0 || roleId <= 0 {
+			return nil, errcode.InvalidParams.WithData("商户ID和角色ID必须大于0")
+		}
+		if err := validateAdminUserScope(token, roleIds, merchantId, roleId, "修改"); err != nil {
+			return nil, err
+		}
+		var role gdbmodel.XAdminRole
+		err = s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.Id, roleId)).Take(&role).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errcode.RoleNotFound
+		}
+		if err != nil {
+			return nil, errcode.UnKnownError.WithData(err.Error())
+		}
+		if role.MerchantID != int32(merchantId) {
+			return nil, errcode.IllegalOperation.WithData("角色不属于该商户")
+		}
+		if role.State != int32(gconst.StateEnable) {
+			return nil, errcode.RoleDisabled
+		}
+		data[gconst.MerchantId] = merchantId
+		data[gconst.RoleId] = roleId
+		data[gconst.RoleName] = role.RoleName
+	}
+	if len(data) == 0 {
+		return &AdminUserUpdateResp{}, nil
+	}
+
+	err = s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.Id, req.Id)).Updates(data).Error
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	if err := svc.DeleteToken(s.svc, req.Id); err != nil {
+		return nil, errcode.UnKnownError.WithData("账号已更新，但登录状态清理失败，请重试").WithErr(err)
+	}
+	return &AdminUserUpdateResp{}, nil
+}
+
+func (s *AdminService) AdminUserDelete(ctx context.Context, req *AdminUserDeleteReq) (*AdminUserDeleteResp, error) {
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+	var user gdbmodel.XAdminUser
+	err := s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.Id, req.Id)).Take(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errcode.UserNotFound
+	}
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+
+	roleIds := s.getRoleChildren(token.MerchantId, token.RoleId)
+	if err := validateAdminUserScope(token, roleIds, int(user.MerchantID), int(user.RoleID), "删除"); err != nil {
+		return nil, err
+	}
+
+	err = s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.Id, req.Id)).Delete(nil).Error
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	_ = svc.DeleteToken(s.svc, req.Id)
+	return &AdminUserDeleteResp{}, nil
+}
+
+func (s *AdminService) AdminUserChangeVerifySecretEx(ctx context.Context, req *AdminUserChangeVerifySecretExReq) (*AdminUserChangeVerifySecretExResp, error) {
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+	var user gdbmodel.XAdminUser
+	err := s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.Id, req.Id)).Take(&user).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errcode.UserNotFound
+		}
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+
+	roleIds := s.getRoleChildren(token.MerchantId, token.RoleId)
+	if err := validateAdminUserScope(token, roleIds, int(user.MerchantID), int(user.RoleID), "修改"); err != nil {
+		return nil, err
+	}
+
+	secret, qrcode := sharkverify.NewSecret("验证码", user.Account)
+	err = s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.Id, req.Id)).Update(gconst.VerifySecret, secret).Error
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	_ = svc.DeleteToken(s.svc, req.Id)
+	return &AdminUserChangeVerifySecretExResp{QRCode: qrcode, Secret: secret}, nil
+}

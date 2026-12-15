@@ -1,0 +1,17 @@
+env: dev
+http: 3303
+
+db:
+  host: 127.0.0.1:4000
+  user: root
+  password: your_password
+  database: kthird
+
+redis:
+  host: 127.0.0.1:7001
+  password: your_password
+
+elastic:
+  host: http://127.0.0.1:9200
+  user: elastic
+  password: your_password

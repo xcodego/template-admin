@@ -1,0 +1,16 @@
+apis:
+  - app@/v1/Options@系统@配置
+
+  - admin@/v1/AdminUserLogin@基础服务@用户登录
+  - admin@/v1/AdminUserLogout@基础服务@用户登出
+  - admin@/v1/AdminUserAuth@基础服务@获取管理员权限
+  - admin@/v1/AdminRoleOptions@基础服务@管理员角色选项
+  - admin@/v1/AdminRoleList@系统管理@角色列表
+  - admin@/v1/AdminRoleCreate@系统管理@创建角色
+  - admin@/v1/AdminRoleUpdate@系统管理@更新角色
+  - admin@/v1/AdminRoleDelete@系统管理@删除角色
+  - admin@/v1/AdminUserList@系统管理@管理员列表
+  - admin@/v1/AdminUserCreate@系统管理@创建管理员
+  - admin@/v1/AdminUserUpdate@系统管理@更新管理员
+  - admin@/v1/AdminUserDelete@系统管理@删除管理员
+  - admin@/v1/AdminUserChangeVerifySecretEx@系统管理@修改验证码秘钥

@@ -1,0 +1,14 @@
+main.pid
+main.log
+bin/
+config/config.yaml
+
+# client
+client/node_modules/*
+client/package-lock.json
+client/yarn.lock
+client/.history/
+client/._*
+client/.DS_Store
+._*
+.DS_Store

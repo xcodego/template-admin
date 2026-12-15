@@ -1,0 +1,747 @@
+{
+    "swagger": "2.0",
+    "info": {
+        "title": "template-admin",
+        "contact": {},
+        "version": "1.0"
+    },
+    "basePath": "/api",
+    "paths": {
+        "/v1/AdminRoleOptions": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "基础服务"
+                ],
+                "summary": "管理员角色选项",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminRoleOptionsReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminRoleOptionsResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/AdminUserAuth": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "基础服务"
+                ],
+                "summary": "获取管理员权限",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserAuthReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserAuthResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/AdminUserChangeVerifySecretEx": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "系统管理"
+                ],
+                "summary": "修改验证码秘钥",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserChangeVerifySecretExReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserChangeVerifySecretExResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/AdminUserCreate": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "系统管理"
+                ],
+                "summary": "创建管理员",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserCreateReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserCreateResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/AdminUserDelete": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "系统管理"
+                ],
+                "summary": "删除管理员",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserDeleteReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserDeleteResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/AdminUserList": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "系统管理"
+                ],
+                "summary": "管理员列表",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserListReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserListResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/AdminUserLogin": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "基础服务"
+                ],
+                "summary": "用户登录",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "谷歌验证码",
+                        "name": "Verify-Code",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserLoginReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserLoginResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/AdminUserLogout": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "基础服务"
+                ],
+                "summary": "用户登出",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserLogoutReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserLogoutResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/AdminUserUpdate": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "系统管理"
+                ],
+                "summary": "更新管理员",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserUpdateReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserUpdateResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/Options": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "系统"
+                ],
+                "summary": "配置",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/appService.OptionsReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/appService.OptionsResp"
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "adminService.AdminRoleOptionsReq": {
+            "type": "object",
+            "properties": {
+                "merchant_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "adminService.AdminRoleOptionsResp": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/adminService.RoleOptionItem"
+                    }
+                }
+            }
+        },
+        "adminService.AdminUserAuthReq": {
+            "type": "object"
+        },
+        "adminService.AdminUserAuthResp": {
+            "type": "object",
+            "properties": {
+                "role_data": {
+                    "description": "角色权限数据",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/sharkauth.AuthNode"
+                    }
+                }
+            }
+        },
+        "adminService.AdminUserChangeVerifySecretExReq": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "用户Id",
+                    "type": "integer"
+                }
+            }
+        },
+        "adminService.AdminUserChangeVerifySecretExResp": {
+            "type": "object",
+            "properties": {
+                "qr_code": {
+                    "description": "验证器二维码链接",
+                    "type": "string"
+                },
+                "secret": {
+                    "description": "验证器密钥",
+                    "type": "string"
+                }
+            }
+        },
+        "adminService.AdminUserCreateReq": {
+            "type": "object",
+            "properties": {
+                "account": {
+                    "description": "账号",
+                    "type": "string"
+                },
+                "memo": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "merchant_id": {
+                    "description": "商户ID",
+                    "type": "integer"
+                },
+                "password": {
+                    "description": "密码",
+                    "type": "string"
+                },
+                "role_id": {
+                    "description": "角色ID",
+                    "type": "integer"
+                },
+                "role_name": {
+                    "description": "角色名称",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "状态,1启用,2禁用",
+                    "type": "integer"
+                }
+            }
+        },
+        "adminService.AdminUserCreateResp": {
+            "type": "object",
+            "properties": {
+                "qr_code": {
+                    "description": "验证器二维码链接",
+                    "type": "string"
+                },
+                "secret": {
+                    "description": "验证器密钥",
+                    "type": "string"
+                }
+            }
+        },
+        "adminService.AdminUserDeleteReq": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "用户Id",
+                    "type": "integer"
+                }
+            }
+        },
+        "adminService.AdminUserDeleteResp": {
+            "type": "object"
+        },
+        "adminService.AdminUserListReq": {
+            "type": "object",
+            "properties": {
+                "account": {
+                    "description": "账号",
+                    "type": "string"
+                },
+                "login_end_time": {
+                    "description": "结束时间",
+                    "type": "string"
+                },
+                "login_start_time": {
+                    "description": "开始时间",
+                    "type": "string"
+                },
+                "merchant_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "role_id": {
+                    "description": "角色ID",
+                    "type": "integer"
+                }
+            }
+        },
+        "adminService.AdminUserListResp": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "description": "数据列表",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/gdbmodel.XAdminUser"
+                    }
+                }
+            }
+        },
+        "adminService.AdminUserLoginReq": {
+            "type": "object",
+            "properties": {
+                "account": {
+                    "description": "账号",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "密码",
+                    "type": "string"
+                }
+            }
+        },
+        "adminService.AdminUserLoginResp": {
+            "type": "object",
+            "properties": {
+                "account": {
+                    "description": "账号",
+                    "type": "string"
+                },
+                "login_count": {
+                    "description": "登录次数",
+                    "type": "integer"
+                },
+                "login_ip": {
+                    "description": "最后登录IP",
+                    "type": "string"
+                },
+                "login_time": {
+                    "description": "最后登录时间",
+                    "type": "string"
+                },
+                "merchant_id": {
+                    "description": "商户ID",
+                    "type": "integer"
+                },
+                "role_id": {
+                    "description": "角色ID",
+                    "type": "integer"
+                },
+                "role_name": {
+                    "description": "角色名称",
+                    "type": "string"
+                },
+                "token": {
+                    "description": "登录token",
+                    "type": "string"
+                },
+                "user_id": {
+                    "description": "用户ID",
+                    "type": "integer"
+                }
+            }
+        },
+        "adminService.AdminUserLogoutReq": {
+            "type": "object"
+        },
+        "adminService.AdminUserLogoutResp": {
+            "type": "object"
+        },
+        "adminService.AdminUserUpdateReq": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "用户Id",
+                    "type": "integer"
+                },
+                "memo": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "merchant_id": {
+                    "description": "所属商户ID，不传则保持原值",
+                    "type": "integer"
+                },
+                "password": {
+                    "description": "密码",
+                    "type": "string"
+                },
+                "role_id": {
+                    "description": "角色ID，不传则保持原值",
+                    "type": "integer"
+                },
+                "role_name": {
+                    "description": "角色名称，以所选角色的实际名称为准",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "状态,1启用,2禁用",
+                    "type": "integer"
+                }
+            }
+        },
+        "adminService.AdminUserUpdateResp": {
+            "type": "object"
+        },
+        "adminService.RoleOptionItem": {
+            "type": "object",
+            "properties": {
+                "parent": {
+                    "description": "上级角色名称",
+                    "type": "string"
+                },
+                "parent_id": {
+                    "description": "上级角色ID",
+                    "type": "integer"
+                },
+                "role_id": {
+                    "description": "角色ID",
+                    "type": "integer"
+                },
+                "role_name": {
+                    "description": "角色名称",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "状态,1启用,2封禁",
+                    "type": "integer"
+                }
+            }
+        },
+        "appService.OptionItem": {
+            "type": "object",
+            "properties": {
+                "key": {},
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "appService.OptionsReq": {
+            "type": "object"
+        },
+        "appService.OptionsResp": {
+            "type": "object",
+            "properties": {
+                "merchants": {
+                    "description": "商户列表",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/appService.OptionItem"
+                    }
+                },
+                "state_disableenable": {
+                    "description": "启用/禁用",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/appService.OptionItem"
+                    }
+                },
+                "verify_apis": {
+                    "description": "需要谷歌验证码的接口路径",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "gdbmodel.XAdminUser": {
+            "type": "object",
+            "properties": {
+                "account": {
+                    "description": "账号",
+                    "type": "string"
+                },
+                "auto_id": {
+                    "description": "自增 id",
+                    "type": "integer"
+                },
+                "create_time": {
+                    "description": "创建时间",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "id",
+                    "type": "integer"
+                },
+                "login_count": {
+                    "description": "登录次数",
+                    "type": "integer"
+                },
+                "login_ip": {
+                    "description": "登录ip",
+                    "type": "string"
+                },
+                "login_time": {
+                    "description": "登录时间",
+                    "type": "string"
+                },
+                "memo": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "merchant_id": {
+                    "description": "商户id,总后台商户id为空",
+                    "type": "integer"
+                },
+                "password": {
+                    "description": "密码",
+                    "type": "string"
+                },
+                "role_id": {
+                    "description": "角色 Id",
+                    "type": "integer"
+                },
+                "role_name": {
+                    "description": "角色",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "状态 1启用,2禁用",
+                    "type": "integer"
+                },
+                "verify_secret": {
+                    "description": "操作谷歌验证码",
+                    "type": "string"
+                }
+            }
+        },
+        "sharkauth.AuthNode": {
+            "type": "object",
+            "properties": {
+                "auth": {
+                    "description": "Auth 权限状态：\n  0: 未设置，编辑态初始值；叶子节点为 0 时会被 PruneAuth 删除\n  1: 有权限\n  2: 无权限，节点可见但不可访问（前端可置灰）",
+                    "type": "integer"
+                },
+                "children": {
+                    "description": "Children 子节点列表，父节点的权限范围包含所有子节点，支持任意层级嵌套。",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/sharkauth.AuthNode"
+                    }
+                },
+                "name": {
+                    "description": "Name 节点名称，如 \"用户管理\"、\"用户列表\"。与父节点名称组合构成完整路径，用于 Permissions、Flatten 等函数。",
+                    "type": "string"
+                },
+                "urls": {
+                    "description": "Urls 关联的 API 路径列表，由 Permissions 转换为 URL → 权限路径映射。",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        }
+    },
+    "securityDefinitions": {
+        "ApiKeyAuth": {
+            "type": "apiKey",
+            "name": "x-token",
+            "in": "header"
+        }
+    }
+}
