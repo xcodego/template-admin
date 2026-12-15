@@ -49,6 +49,7 @@ service.interceptors.response.use(
 			if (shouldLogout) {
 				sessionStorage.removeItem('userinfo')
 				sessionStorage.removeItem('x-token')
+				sessionStorage.removeItem('ret')
 				router.push('/login')
 			}
 			return Promise.reject(new Error(tip))
@@ -90,14 +91,20 @@ async function getGoogleCode() {
 		let ret = await MessageBox.prompt('请输入谷歌验证码', '身份验证', {
 			confirmButtonText: '确定',
 			cancelButtonText: '取消',
+			inputPattern: /\S+/,
+			inputErrorMessage: '请输入谷歌验证码',
 		})
-		if (!ret.value) {
+		const code = (ret.value || '').trim()
+		if (!code) {
 			sessionStorage.removeItem('ret')
 			Message({ type: 'error', message: '请输入谷歌验证码' })
-			}
-			sessionStorage.setItem('ret', ret.value)
-		return ret.value
-	} catch (e) { }
+			return null
+		}
+		sessionStorage.setItem('ret', code)
+		return code
+	} catch (e) {
+		sessionStorage.removeItem('ret')
+	}
 	return null
 }
 
@@ -111,8 +118,8 @@ export default {
 		}
 		let googlecode
 		options.loading = !options.noloading
-		// Options.verify_apis 下发需要验证码的接口；也可显式 options.google 强制弹窗
-		let needGoogle = !!options.google
+		// 登录前无 Options；其余接口只看 verify_apis（api.yaml @验证码）。
+		let needGoogle = url === '/v1/AdminUserLogin'
 		if (!needGoogle) {
 			try {
 				const opts = JSON.parse(sessionStorage.getItem('options') || '{}')
@@ -138,15 +145,17 @@ export default {
 			req.url = url
 			req.data = data
 			req.method = 'POST'
-			if (googlecode) req.headers = { 'verify-code': googlecode }
+			if (googlecode) req.headers = { 'Verify-Code': googlecode }
 			service(req)
 				.then((data) => {
 					if (showLoading) if (loading) loading.close()
+					// 验证码只用一次，避免残留导致登录页按钮被短路。
+					if (googlecode) sessionStorage.removeItem('ret')
 					resolve(data)
 				})
 				.catch((e) => {
 					if (showLoading) if (loading) loading.close()
-						localStorage.removeItem('ret')
+					sessionStorage.removeItem('ret')
 					reject(e)
 				})
 		})

@@ -13,13 +13,15 @@ const mutations = {
 }
 const actions = {
 	login({ commit }, data) {
-		return new Promise((resolve) => {
-			request.post('/AdminUserLogin', data, { google: true }).then((userinfo) => {
+		return new Promise((resolve, reject) => {
+			request.post('/AdminUserLogin', data).then((userinfo) => {
 				userinfo.LoginTime = moment(userinfo.LoginTime).format('YYYY-MM-DD HH:mm:ss')
 				sessionStorage.setItem('x-token', userinfo.token)
 				commit('SET_USERINFO', userinfo)
 				store.dispatch('tagsView/resetAllViews')
 				resolve()
+			}).catch((e) => {
+				reject(e)
 			})
 		})
 	},

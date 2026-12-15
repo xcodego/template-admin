@@ -66,7 +66,7 @@
 					</template>
 				</el-table-column>
 
-				<el-table-column align="center" prop="merchant_id" label="商户名" width="160" v-if="!IsMerchant()">
+				<el-table-column align="center" prop="merchant_id" label="所属商户" width="160" v-if="!IsMerchant()">
 					<template slot-scope="scope">
 						<span>
 							{{ scope.row.merchant_id === 1 ? '总控后台' : getMerchantName(scope.row.merchant_id) }}
@@ -101,8 +101,9 @@
 							size="mini"
 							class="blue"
 							@click.native="openRoleAuth(scope.row, 0)"
+							v-show="canShowEditRole(scope.row)"
 						>
-							编辑权限
+							编辑
 						</el-button>
 
 						<el-button
@@ -111,9 +112,9 @@
 							size="mini"
 							class="red"
 							@click.native="handleDelete(scope.row)"
-							v-show="scope.row.parent !== ''"
+							v-show="canDeleteRole(scope.row)"
 						>
-							删除角色
+							删除
 						</el-button>
 					</template>
 				</el-table-column>
@@ -129,7 +130,13 @@
 </template>
 
 <script>
-
+/**
+ * 角色管理规则：
+ * 1. 只能查看自己及下级角色，不能看平级/上级
+ * 2. 可给任意可见角色添加下级
+ * 3. 下级权限不超过上级（后端按父角色裁剪）
+ * 4. 仅平台超级管理员可看全部商户角色；商户超管（parent_id=0）与超管并列，不是其下级
+ */
 import '@/styles/main.css'
 import base from '@/script/base'
 import EditView from './EditView.vue'
@@ -170,6 +177,21 @@ export default {
 				u.role ||
 				''
 			)
+		},
+
+		myRoleId() {
+			const u = this.userinfo || {}
+			return Number(u.role_id || u.RoleId || 0)
+		},
+
+		myMerchantId() {
+			const u = this.userinfo || {}
+			return Number(u.merchant_id || u.MerchantId || 0)
+		},
+
+		// 仅总后台「超级管理员」可看商户角色；同权限的其他总后台账号不行。
+		isPlatformSuperAdmin() {
+			return this.myMerchantId === 1 && `${this.myRoleName}` === '超级管理员'
 		},
 	},
 
@@ -291,110 +313,119 @@ export default {
 			})
 		},
 
-		getRoleParent(roleName) {
-			const item = this.roleList.find((r) => `${r.role_name}` === `${roleName}`)
-			return item ? (item.parent || '') : ''
+		isRootRole(row) {
+			if (!row) {
+				return true
+			}
+			const parentId = row.parent_id
+			return (
+				parentId === null ||
+				parentId === undefined ||
+				parentId === '' ||
+				parentId === 0 ||
+				`${parentId}` === '0' ||
+				!row.parent
+			)
 		},
 
-		isSiblingRole(row) {
-			const myRole = this.myRoleName
-			if (!myRole || !row || !row.role_name) {
-				return false
-			}
-			if (`${row.role_name}` === `${myRole}`) {
-				return false
-			}
-			const myParent = this.getRoleParent(myRole)
-			return (!!myParent && `${row.parent}` === `${myParent}`)
+		isMerchantRole(row) {
+			return !!row && Number(row.merchant_id) !== 1
 		},
 
-		isDescendantOf(roleName, ancestorRoleName) {
-			if (!roleName || !ancestorRoleName) {
+		// 按 parent_id 判断是否为自己角色的下级，避免跨商户同名角色误判。
+		isDescendantRole(row) {
+			const myId = this.myRoleId
+			if (!myId || !row || !row.id) {
 				return false
 			}
-			if (`${roleName}` === `${ancestorRoleName}`) {
+			if (Number(row.id) === myId) {
 				return false
 			}
-			const parentMap = {}
-			this.roleList.forEach((item) => {
-				parentMap[item.role_name] = item.parent || ''
-			})
-			let current = roleName
-			while (current) {
-				const parent = parentMap[current]
-				if (!parent) {
+			let parentId = row.parent_id
+			const visited = new Set()
+			while (
+				parentId !== null &&
+				parentId !== undefined &&
+				parentId !== '' &&
+				parentId !== 0 &&
+				`${parentId}` !== '0'
+			) {
+				const key = String(parentId)
+				if (visited.has(key)) {
 					return false
 				}
-				if (parent === ancestorRoleName) {
+				visited.add(key)
+				if (Number(parentId) === myId) {
 					return true
 				}
-				current = parent
+				parentId = this.roleParentMap[parentId]
 			}
 			return false
 		},
 
-		// 只能给自己的角色挂直接子角色，孙子及以下不展示添加入口。
+		// 可见角色均可添加下级；权限上限由后端按父角色裁剪。
 		canAddChildRole(row) {
-			return this.isSelfRole(row) && this.canPageAdd
+			return this.canPageAdd && this.canViewRole(row)
+		},
+
+		// 平台超级管理员角色权限固定，前后端均不可改。
+		isSuperAdminRole(row) {
+			return !!row && `${row.role_name}` === '超级管理员' && Number(row.merchant_id) === 1
 		},
 
 		canEditRole(row) {
-			const myRole = this.myRoleName
-			if (!myRole || !row || !row.role_name) {
+			if (!row || this.isSelfRole(row) || this.isSuperAdminRole(row)) {
 				return false
 			}
-			if (`${row.role_name}` === `${myRole}`) {
-				return false
+			if (this.isPlatformSuperAdmin && this.isMerchantRole(row)) {
+				return true
 			}
-			if (this.isSiblingRole(row)) {
-				return false
-			}
-			return this.isDescendantOf(row.role_name, myRole)
+			return this.isDescendantRole(row)
+		},
+
+		canShowEditRole(row) {
+			return !this.isSuperAdminRole(row)
 		},
 
 		canViewRole(row) {
-			const myRole = this.myRoleName
-			if (!myRole || !row || !row.role_name) {
+			if (!row) {
 				return false
 			}
-			if (`${row.role_name}` === `${myRole}`) {
+			if (this.isSelfRole(row)) {
 				return true
 			}
-			if (this.isSiblingRole(row)) {
-				return false
+			if (this.isPlatformSuperAdmin && this.isMerchantRole(row)) {
+				return true
 			}
-			if (this.isDescendantOf(myRole, row.role_name)) {
-				return false
-			}
-			return this.isDescendantOf(row.role_name, myRole)
+			return this.isDescendantRole(row)
 		},
 
 		canDeleteRole(row) {
-			const myRole = this.myRoleName
-			if (!myRole || !row || !row.role_name) {
+			if (!row || this.isSelfRole(row) || this.isRootRole(row) || this.isSuperAdminRole(row)) {
 				return false
 			}
-			if (`${row.role_name}` === `${myRole}`) {
+			if (this.isPlatformSuperAdmin && this.isMerchantRole(row)) {
 				return true
 			}
-			if (this.isSiblingRole(row)) {
-				return false
-			}
-			if (this.isDescendantOf(myRole, row.role_name)) {
-				return false
-			}
-			return this.isDescendantOf(row.role_name, myRole)
+			return this.isDescendantRole(row)
 		},
 
 		isSelfRole(row) {
+			const myId = this.myRoleId
+			if (myId && row && row.id) {
+				return Number(row.id) === myId
+			}
 			const myRole = this.myRoleName
 			if (!myRole || !row || !row.role_name) {
 				return false
 			}
-			return (`${row.role_name}` === `${myRole}`)
+			return `${row.role_name}` === `${myRole}` && Number(row.merchant_id || 0) === this.myMerchantId
 		},
 
 		canOpenRoleAuth(row) {
+			if (this.isSuperAdminRole(row)) {
+				return false
+			}
 			if (!this.canViewRole(row)) {
 				return false
 			}
@@ -408,6 +439,10 @@ export default {
 		},
 
 		openRoleAuth(row, index) {
+			if (this.isSuperAdminRole(row)) {
+				this.$message.warning('超级管理员权限不可编辑')
+				return
+			}
 			const item = this.roleList.find(r => `${r.id}` === `${row.id}`);
 
 			let parentItem = null;
@@ -441,9 +476,6 @@ export default {
 				'/v1/AdminRoleDelete',
 				{
 					id: item.id
-				},
-				{
-					google: true
 				}
 			).then(() => {
 				this.$message.success('删除成功')

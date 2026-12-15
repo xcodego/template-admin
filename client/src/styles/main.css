@@ -298,13 +298,33 @@ a {
 	width: 70px;
 	height: 30px;
 	margin-top: 3px;
-    line-height: 10px;
+	padding-top: 0;
+	padding-bottom: 0;
+	line-height: 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 }
 .el-input--medium .el-input__inner{
 	height: 30px;
 }
+/* 图标+文字垂直居中，避免 line-height/padding 把内容顶偏 */
+.el-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+.el-button [class*='el-icon-'] + span {
+	margin-left: 4px;
+	line-height: 1;
+}
 .el-button--medium {
 	padding: 8px 10px;
+	line-height: 1;
+}
+.el-button--medium.search {
+	padding-top: 0;
+	padding-bottom: 0;
 }
 .el-range-editor--medium.el-input__inner{
 	height: 30px;

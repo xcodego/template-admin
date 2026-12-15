@@ -36,8 +36,6 @@ export function filterAuthRoutes(routes, authData) {
 
 /** 按 AdminUserAuth 返回的权限树顺序生成侧边栏菜单；路由只负责提供组件与路径。 */
 export function buildMenusFromAuth(routes, authData) {
-	if (!Array.isArray(authData) || authData.length === 0) return []
-
 	const routeByAuth = {}
 	const childByModuleAndAuth = {}
 	for (const route of routes) {
@@ -55,11 +53,17 @@ export function buildMenusFromAuth(routes, authData) {
 	}
 
 	const final_routes = []
+	// 首页不依赖权限树，登录后始终可见。
+	const homeRoute = routeByAuth['首页']
+	if (homeRoute) {
+		final_routes.push(homeRoute)
+	}
+	if (!Array.isArray(authData) || authData.length === 0) {
+		return final_routes
+	}
 	for (const module of authData) {
 		if (!module || !module.name) continue
 		if (module.name === '首页') {
-			const home = routeByAuth['首页']
-			if (home) final_routes.push(home)
 			continue
 		}
 

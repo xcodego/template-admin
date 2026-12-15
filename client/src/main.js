@@ -41,6 +41,7 @@ router.beforeEach(async (to, from, next) => {
 	if (to.path == '/') return next(`/login`)
 	if (!token || token == '') return next(`/login`)
 	if (to.path == '/system') return next(`/system/role`)
+	if (to.path == '/home' || (to.meta && to.meta.auth === '首页')) return next()
 	if (!canAccessRoute(to, store.getters.origin_auth)) return next('/401')
 	return next()
 })

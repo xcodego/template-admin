@@ -1,0 +1,36 @@
+---
+description: 除登录外所有接口必须校验 token；新增接口不得绕过鉴权
+alwaysApply: true
+---
+
+# API 鉴权：Token 必填
+
+## 规则
+
+- **除** `/v1/AdminUserLogin` 外，所有 `/api` 接口都必须带有效 `x-token`（登录会话）。
+- 新增接口默认走 `server.auth()`，**禁止**擅自加入免鉴权白名单。
+- 唯一免 token 放行点：`server/server.go` 的 `auth()` 中对 `AdminUserLogin` 的判断；改动前必须说明原因。
+
+## 后端
+
+```go
+// ❌ BAD：新接口免登录
+if uri == "/v1/AdminUserLogin" || uri == "/v1/Options" {
+    c.Next()
+    return
+}
+
+// ✅ GOOD：仅登录免 token
+if uri == "/v1/AdminUserLogin" {
+    c.Next()
+    return
+}
+```
+
+- Handler 业务方法通过 `tokenContext` / 上下文取 token，不要假设匿名可访问。
+- `Options`、角色/账号等接口均需登录后调用。
+
+## 前端
+
+- 未登录只允许调登录接口；`Options`、权限、业务接口在登录成功拿到 token 之后再请求。
+- 谷歌验证码约定见 `api-verify-code`（默认不需要；以 `api.yaml` `@验证码` → `VerifyApis` 为准）。

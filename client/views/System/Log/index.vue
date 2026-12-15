@@ -20,8 +20,16 @@
 						clearable></el-input>
 				</el-form-item> -->
 				<el-form-item label="">
-					<el-date-picker v-model="filters.DateTimeRange" type="datetimerange" :default-time="['00:00:00', '23:59:59']"
-						range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" clearable> </el-date-picker>
+					<el-date-picker
+						v-model="filters.DateTimeRange"
+						type="datetimerange"
+						:default-time="['00:00:00', '23:59:59']"
+						value-format="yyyy-MM-dd HH:mm:ss"
+						range-separator="至"
+						start-placeholder="开始日期"
+						end-placeholder="结束日期"
+						clearable
+					/>
 				</el-form-item>
 				<el-form-item>
 					<el-button type="primary" icon="el-icon-search" @click="handleQuery" class="search">查询</el-button>
@@ -38,11 +46,7 @@
 					</template>
 				</el-table-column> -->
 				<el-table-column align="left" prop="req_path" label="请求路径" width="200"></el-table-column>
-				<el-table-column align="center" prop="ip" label="ip" width="150">
-					<template slot-scope="scope">
-						<span>{{ scope.row.ip }}</span><br /><span>{{ scope.row.ip_location }}</span>
-					</template>
-				</el-table-column>
+				<el-table-column align="center" prop="ip" label="ip" width="150"></el-table-column>
 				<el-table-column align="left" prop="create_time" label="时间">
 					<template slot-scope="scope">{{ TimeFormat(scope.row.create_time) }}</template>
 				</el-table-column>
@@ -73,12 +77,11 @@ export default {
 	data() {
 		return {
 			filters: {
-				merchant_id: "",
-				account: "",
-				req_path: "",
+				account: '',
+				req_path: '',
 				DateTimeRange: [
-					moment().startOf('day').toDate(),
-					moment().endOf('day').toDate(),
+					moment().startOf('day').format('YYYY-MM-DD HH:mm:ss'),
+					moment().endOf('day').format('YYYY-MM-DD HH:mm:ss'),
 				],
 			},
 		}
@@ -91,8 +94,13 @@ export default {
 			let data = this.getQueryData()
 			this.$post('/v1/AdminLogList', data).then((result) => {
 				this.table_data = result.data || []
-				this.applyListTotal(result)
-				this.table_hight = this.$refs.table_middle.offsetHeight
+				this.total = Number(result.total) || 0
+				this.pagination = true
+				this.$nextTick(() => {
+					if (this.$refs.table_middle) {
+						this.table_hight = this.$refs.table_middle.offsetHeight
+					}
+				})
 				if (next) next()
 			})
 		},

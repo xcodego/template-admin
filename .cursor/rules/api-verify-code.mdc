@@ -1,0 +1,36 @@
+---
+description: 接口默认不需要谷歌验证码；仅 api.yaml 显式 @验证码 时才要求
+alwaysApply: true
+---
+
+# API 谷歌验证码：默认关闭
+
+## 规则
+
+- **默认不需要**验证码；只有在 `cmd/api.yaml` 末尾显式加 `@验证码` 的接口才需要。
+- 新增接口**不要**顺手加 `@验证码`，除非产品明确要求敏感写操作二次确认。
+- 登录 `/v1/AdminUserLogin` **不加** `@验证码`（登录前无 token，拉不到 Options）；前端对登录接口**单独**弹验证码窗。
+
+## 链路
+
+1. `api.yaml` 标记 `@验证码` → 生成/写入 `service/app.VerifyApis`
+2. `Options` 下发 `verify_apis`
+3. 前端 `request.js`：登录 URL 始终弹窗；其余仅当 URL 在 `verify_apis` 中才弹窗并带 `Verify-Code`
+4. 登录由 service 校验：任意环境必须填写 Verify-Code；生产且账号有秘钥时再验 TOTP。其余 `@验证码` 接口由 handler 同样规则校验
+
+```yaml
+# ❌ BAD：新接口默认就加验证码
+- admin@/v1/AdminRoleList@系统管理@角色列表@验证码
+
+# ✅ GOOD：只读/普通接口不加
+- admin@/v1/AdminRoleList@系统管理@角色列表
+
+# ✅ GOOD：敏感写操作才显式标记
+- admin@/v1/AdminRoleDelete@系统管理@删除角色@验证码
+```
+
+## 前端
+
+- **禁止**用 `{ google: true }` 强制弹窗。
+- 登录固定弹窗；其它接口一律以 `Options.verify_apis` 为准。
+- `verify_apis` 为空时，除登录外任何接口都不应弹验证码。

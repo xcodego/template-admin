@@ -2,10 +2,6 @@
 	<div :class="classObj" class="app-wrapper">
 		<sidebar class="sidebar-container" />
 		<div :class="{ hasTagsView: true }" class="main-container">
-			<!-- <div :class="{ 'fixed-header': true }">
-				<navbar />
-				<tags-view v-if="true" />
-			</div> -->
 			<div>
 				<tags-view v-if="true" />
 			</div>
@@ -16,14 +12,13 @@
 
 <script>
 import { mapState } from 'vuex'
-import { AppMain, Sidebar, TagsView, Navbar } from './index.js'
+import { AppMain, Sidebar, TagsView } from './index.js'
 export default {
 	name: 'Layout',
 	components: {
 		AppMain,
 		Sidebar,
 		TagsView,
-		Navbar,
 	},
 	computed: {
 		...mapState({

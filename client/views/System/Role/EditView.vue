@@ -389,10 +389,7 @@ export default {
                 }
                 this.$post(
                     '/v1/AdminRoleCreate',
-                    data,
-                    {
-                        google: true
-                    }
+                    data
                 ).then(() => {
                     this.$message.success(
                         '添加成功'
@@ -419,10 +416,7 @@ export default {
                 }
                 this.$post(
                     '/v1/AdminRoleUpdate',
-                    data,
-                    {
-                        google: true
-                    }
+                    data
                 ).then(() => {
                     this.$message.success(
                         '编辑成功'

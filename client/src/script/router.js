@@ -7,6 +7,18 @@ let routers = [
 	{ path: '/404', component: () => import('@/layout/404') },
 	{ path: '/401', component: () => import('@/layout/401') },
 	{
+		path: '/home',
+		component: Layout,
+		meta: { title: '首页', icon: 'el-icon-s-home', auth: '首页' },
+		children: [
+			{
+				path: '',
+				component: () => import('../../views/Home/index'),
+				meta: { title: '首页', icon: 'el-icon-s-home', auth: '首页', affix: true },
+			},
+		],
+	},
+	{
 		path: '/system',
 		component: Layout,
 		meta: { title: '系统管理', icon: 'el-icon-s-tools', auth: '系统管理' },

@@ -41,18 +41,24 @@ func NewServer(svc *svc.Context) *Server {
 		// 登录实际挂在 GinEngine（无中间件）；仍登记进表是为了让 checkAuth 不误报。
 		// 登出需要有效 token，但不应再要求业务权限点，故用 "*"。
 		adminPathAuth: map[string][]string{
-			"/v1/Options":          {"*"},
-			"/v1/AdminUserLogin":   {"*"},
-			"/v1/AdminUserLogout":  {"*"},
-			"/v1/AdminUserAuth":    {"*"},
-			"/v1/AdminRoleOptions": {"*"},
+			"/v1/Options":                     {"*"},
+			"/v1/AdminUserLogin":              {"*"},
+			"/v1/AdminUserLogout":             {"*"},
+			"/v1/AdminUserAuth":               {"*"},
+			"/v1/AdminUserProfile":            {"*"},
+			"/v1/AdminUserChangePassword":     {"*"},
+			"/v1/AdminUserChangeVerifySecret": {"*"},
+			"/v1/AdminRoleOptions":            {"*"},
 		},
 		merchantPathAuth: map[string][]string{
-			"/v1/Options":          {"*"},
-			"/v1/AdminUserLogin":   {"*"},
-			"/v1/AdminUserLogout":  {"*"},
-			"/v1/AdminUserAuth":    {"*"},
-			"/v1/AdminRoleOptions": {"*"},
+			"/v1/Options":                     {"*"},
+			"/v1/AdminUserLogin":              {"*"},
+			"/v1/AdminUserLogout":             {"*"},
+			"/v1/AdminUserAuth":               {"*"},
+			"/v1/AdminUserProfile":            {"*"},
+			"/v1/AdminUserChangePassword":     {"*"},
+			"/v1/AdminUserChangeVerifySecret": {"*"},
+			"/v1/AdminRoleOptions":            {"*"},
 		},
 	}
 }

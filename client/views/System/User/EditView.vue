@@ -24,11 +24,10 @@
 					>
 						<el-option :key="1" label="总控后台" :value="1" />
 						<el-option
-							v-for="(item, idx) in options.merchants"
+							v-for="item in merchantSelectOptions"
 							:key="item.key"
 							:label="item.value"
 							:value="Number(item.key)"
-							v-if="item.key != 1"
 						/>
 					</el-select>
 				</el-form-item>
@@ -115,6 +114,12 @@ export default {
 		myRoleName() {
 			const u = this.userinfo || {}
 			return u.role_name || u.RoleName || u.role || ''
+		},
+
+		// 总控后台已单独写死选项，这里排除 key=1，避免与 v-for 混用 v-if。
+		merchantSelectOptions() {
+			const list = (this.options && this.options.merchants) || []
+			return list.filter((item) => `${item.key}` !== '1')
 		},
 
 		formRules() {
@@ -455,8 +460,7 @@ export default {
 					}
 					this.$post(
 						'/v1/AdminUserUpdate',
-						data,
-						{ google: true }
+						data
 					).then(() => {
 						this.$message.success('修改成功')
 						next(true)
@@ -516,8 +520,7 @@ export default {
 					{
 						...data,
 						merchant_id: this.IsMerchant() ? this.userinfo.merchant_id : this.data.merchant_id
-					},
-					{ google: true }
+					}
 				).then((res) => {
 					this.$message.success('添加成功')
 					next(true)

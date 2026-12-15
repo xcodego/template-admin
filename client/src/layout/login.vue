@@ -37,7 +37,10 @@ export default {
 		}
 	},
 
-	created() { },
+	created() {
+		// 改密/改秘钥等会留下 verify-code，进登录页必须清掉，否则点登录会直接 return。
+		sessionStorage.removeItem('ret')
+	},
 	mounted() {
 		if (this.Account == '') {
 			this.$refs.Account.focus()
@@ -48,10 +51,6 @@ export default {
 	destroyed() { },
 	methods: {
 		handleLogin() {
-			// 防止重复提交
-			const ret = sessionStorage.getItem('ret')
-			if (ret && ret !== 'null') return
-
 			if (!isStringAndNotEmpty(this.Account)) return this.$message.error('请填写账号')
 			if (!isStringAndNotEmpty(this.Password)) return this.$message.error('请填写密码')
 
@@ -59,6 +58,7 @@ export default {
 				Account: this.Account,
 				Password: this.Password,
 			}
+			// Options 需 token，登录成功后再拉。
 			this.$store.dispatch('user/login', logindata).then(() => {
 				localStorage.setItem('admin_account', this.Account)
 				localStorage.setItem('admin_password', this.Password)
@@ -68,7 +68,7 @@ export default {
 						request.post('/v1/AdminUserAuth', {}).then((data) => {
 							this.$store.dispatch('app/setAuth', data.role_data).then(() => {
 								sessionStorage.removeItem('ret')
-								this.$router.push({ path: '/system/role' })
+								this.$router.push({ path: '/home' })
 							}).finally(() => {
 								this.loginLoading = false
 							})

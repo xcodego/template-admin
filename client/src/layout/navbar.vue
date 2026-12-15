@@ -10,6 +10,9 @@
 						<span>{{ userinfo.account }}</span>
 					</div>
 					<el-dropdown-menu slot="dropdown">
+						<el-dropdown-item divided @click.native="goHome">
+							<span style="display: block">个人信息</span>
+						</el-dropdown-item>
 						<el-dropdown-item divided @click.native="alter_password">
 							<span style="display: block">修改登录密码</span>
 						</el-dropdown-item>
@@ -41,6 +44,7 @@
 			:show.sync="googleAuthVisible"
 			:qr-code="googleAuthData.qr_code"
 			:secret="googleAuthData.secret"
+			@saved="afterVerifySecretClosed"
 		/>
 	</div>
 </template>
@@ -69,57 +73,71 @@ export default {
 				qr_code: '',
 				secret: '',
 			},
+			needReloginAfterSecret: false,
 		}
 	},
 	methods: {
 		toggleSideBar() {
 			this.$store.dispatch('app/toggleSideBar')
 		},
+		goHome() {
+			this.$router.push({ path: '/home' })
+		},
 		async logout() {
-			this.$post('/AdminUserLogout', { Token: sessionStorage.getItem('x-token') }).then(() => {
-				sessionStorage.removeItem('userinfo')
-				sessionStorage.removeItem('x-token')
-				this.$router.push({ path: '/' })
+			this.$post('/v1/AdminUserLogout', {}).then(() => {
+				this.clearSessionAndGoLogin()
+			}).catch(() => {
+				this.clearSessionAndGoLogin()
 			})
 		},
 		async alter_password() {
+			this.old_password = ''
+			this.new_password = ''
 			this.alter_dialog = true
 		},
 		alter_verify_secret() {
-			this.$post('/AdminUserChangeVerifySecret', {}, { google: true }).then((result) => {
+			this.$post('/v1/AdminUserChangeVerifySecret', {}).then((result) => {
 				this.googleAuthData = {
 					qr_code: result.qr_code || '',
 					secret: result.secret || '',
 				}
+				this.needReloginAfterSecret = true
 				this.googleAuthVisible = true
 			})
 		},
+		afterVerifySecretClosed() {
+			if (!this.needReloginAfterSecret) return
+			this.needReloginAfterSecret = false
+			this.$message.success('秘钥已更新，请重新登录')
+			this.clearSessionAndGoLogin()
+		},
 		change_password() {
-			if (!this.old_password || !this.new_password) {
+			if (!this.old_password) {
 				this.$message.error('旧密码不能为空')
+				return
+			}
+			if (!this.new_password) {
+				this.$message.error('新密码不能为空')
 				return
 			}
 			if (this.old_password === this.new_password) {
 				this.$message.error('新密码不能与旧密码相同')
 				return
 			}
-			if (!this.old_password || !this.new_password) {
-				this.$message.error('新密码不能为空')
-				return
-			}
-			let reqdata = {
+			this.$post('/v1/AdminUserChangePassword', {
 				old_password: this.old_password,
 				new_password: this.new_password,
-			}
-			this.$post('/AdminUserChangePassword', reqdata, { google: true }).then(() => {
+			}).then(() => {
 				this.alter_dialog = false
 				this.$message.success('密码修改成功，请重新登录')
-				setTimeout(() => {
-					sessionStorage.removeItem('userinfo')
-					sessionStorage.removeItem('x-token')
-					this.$router.push({ path: '/' })
-				}, 1000)
+				this.clearSessionAndGoLogin()
 			})
+		},
+		clearSessionAndGoLogin() {
+			sessionStorage.removeItem('userinfo')
+			sessionStorage.removeItem('x-token')
+			sessionStorage.removeItem('ret')
+			this.$router.push({ path: '/login' })
 		},
 	},
 }

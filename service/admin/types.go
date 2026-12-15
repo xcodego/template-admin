@@ -95,15 +95,19 @@ type AdminRoleDeleteResp struct {
 }
 
 type AdminUserListReq struct {
-	MerchantIds    []int   `json:"merchant_ids" sql:"merchant_id in ?"`
-	Account        *string `json:"account" sql:"account = ?"`              // 账号
-	RoleId         *int    `json:"role_id" sql:"role_id = ?"`              // 角色ID
-	LoginStartTime *string `json:"login_start_time" sql:"login_time >= ?"` // 开始时间
-	LoginEndTime   *string `json:"login_end_time" sql:"login_time < ?"`    // 结束时间
+	MerchantIds []int   `json:"merchant_ids" sql:"merchant_id in ?"`
+	Account     *string `json:"account" sql:"account = ?"` // 账号
+	RoleId      *int    `json:"role_id" sql:"role_id = ?"` // 角色ID
+}
+
+// AdminUserListItem 账号列表项；附带角色上级 id，供前端按角色树展示。
+type AdminUserListItem struct {
+	gdbmodel.XAdminUser
+	RoleParentID int32 `json:"role_parent_id"` // 所属角色的 parent_id，根角色为 0
 }
 
 type AdminUserListResp struct {
-	Data []gdbmodel.XAdminUser `json:"data"` // 数据列表
+	Data []AdminUserListItem `json:"data"` // 数据列表
 }
 
 type AdminUserCreateReq struct {
@@ -148,4 +152,52 @@ type AdminUserChangeVerifySecretExReq struct {
 type AdminUserChangeVerifySecretExResp struct {
 	QRCode string `json:"qr_code"` // 验证器二维码链接
 	Secret string `json:"secret"`  // 验证器密钥
+}
+
+type AdminUserProfileReq struct {
+}
+
+type AdminUserProfileResp struct {
+	UserId     int       `json:"user_id"`
+	Account    string    `json:"account"`
+	MerchantId int       `json:"merchant_id"`
+	RoleId     int       `json:"role_id"`
+	RoleName   string    `json:"role_name"`
+	State      int       `json:"state"`
+	Memo       string    `json:"memo"`
+	LoginIp    string    `json:"login_ip"`
+	LoginTime  time.Time `json:"login_time"`
+	LoginCount int       `json:"login_count"`
+	CreateTime time.Time `json:"create_time"`
+}
+
+type AdminUserChangePasswordReq struct {
+	OldPassword string `json:"old_password"`
+	NewPassword string `json:"new_password"`
+}
+
+type AdminUserChangePasswordResp struct {
+}
+
+type AdminUserChangeVerifySecretReq struct {
+}
+
+type AdminUserChangeVerifySecretResp struct {
+	QRCode string `json:"qr_code"`
+	Secret string `json:"secret"`
+}
+
+type AdminLogListReq struct {
+	MerchantId *int    `json:"merchant_id" sql:"merchant_id = ?"`
+	Account    *string `json:"account" sql:"account = ?"`         // 管理员账号
+	ReqPath    *string `json:"req_path" sql:"req_path LIKE ?"`    // 请求路径，模糊匹配
+	StartTime  *string `json:"start_time" sql:"create_time >= ?"` // 开始时间（含）
+	EndTime    *string `json:"end_time" sql:"create_time < ?"`    // 结束时间（不含）
+	Page       int     `json:"page"`                              // 页码，从 1 起
+	PageSize   int     `json:"page_size"`                         // 每页条数
+}
+
+type AdminLogListResp struct {
+	Data  []gdbmodel.XAdminLog `json:"data"`  // 数据列表
+	Total int64                `json:"total"` // 总条数
 }

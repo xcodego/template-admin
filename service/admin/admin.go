@@ -14,6 +14,7 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/xcodego/shark/sharkauth"
 	"github.com/xcodego/shark/sharkdb"
+	"github.com/xcodego/shark/sharkjson"
 	"github.com/xcodego/shark/sharksql"
 	"github.com/xcodego/shark/sharkutils"
 	"github.com/xcodego/shark/sharkverify"
@@ -50,9 +51,12 @@ func (s *AdminService) AdminUserLogin(ctx context.Context, req *AdminUserLoginRe
 	if !sharkutils.BcryptCheck(user.Password, req.Password) {
 		return nil, nil, errcode.PasswordError
 	}
-	// 生产且已绑定时才验 TOTP；开发环境跳过真实校验，但 handler 仍要求带 header，与前端契约一致。
+	// 登录必须带 Verify-Code；非生产只校验是否填写，生产且已绑定秘钥时再验 TOTP。
+	if verifyCode == "" {
+		return nil, nil, errcode.VerifyCodeError.WithData("未填写验证码")
+	}
 	if user.VerifySecret != "" && s.svc.Env == gconst.Prod && !sharkverify.VerifyCode(user.VerifySecret, verifyCode) {
-		return nil, nil, errcode.VerifyCodeError
+		return nil, nil, errcode.VerifyCodeError.WithData("验证码错误")
 	}
 
 	var role gdbmodel.XAdminRole
@@ -137,6 +141,91 @@ func (s *AdminService) AdminUserLogout(ctx context.Context, req *AdminUserLogout
 	return &AdminUserLogoutResp{}, nil
 }
 
+// AdminUserProfile 返回当前登录账号资料，供首页展示。
+func (s *AdminService) AdminUserProfile(ctx context.Context, req *AdminUserProfileReq) (*AdminUserProfileResp, error) {
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+	var user gdbmodel.XAdminUser
+	err := s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.Id, token.UserId)).Take(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errcode.UserNotFound
+	}
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	return &AdminUserProfileResp{
+		UserId:     int(user.ID),
+		Account:    user.Account,
+		MerchantId: int(user.MerchantID),
+		RoleId:     int(user.RoleID),
+		RoleName:   user.RoleName,
+		State:      int(user.State),
+		Memo:       user.Memo,
+		LoginIp:    user.LoginIP,
+		LoginTime:  user.LoginTime,
+		LoginCount: int(user.LoginCount),
+		CreateTime: user.CreateTime,
+	}, nil
+}
+
+// AdminUserChangePassword 修改当前登录账号密码，成功后清会话强制重登。
+func (s *AdminService) AdminUserChangePassword(ctx context.Context, req *AdminUserChangePasswordReq) (*AdminUserChangePasswordResp, error) {
+	if req.OldPassword == "" || req.NewPassword == "" {
+		return nil, errcode.InvalidParams.WithData("旧密码和新密码不能为空")
+	}
+	if req.OldPassword == req.NewPassword {
+		return nil, errcode.InvalidParams.WithData("新密码不能与旧密码相同")
+	}
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+	var user gdbmodel.XAdminUser
+	err := s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.Id, token.UserId)).Take(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errcode.UserNotFound
+	}
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	if !sharkutils.BcryptCheck(user.Password, req.OldPassword) {
+		return nil, errcode.PasswordError.WithData("旧密码错误")
+	}
+	err = s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.Id, token.UserId)).
+		Update(gconst.Password, sharkutils.BcryptHash(req.NewPassword)).Error
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	_ = token.Delete(s.svc)
+	return &AdminUserChangePasswordResp{}, nil
+}
+
+// AdminUserChangeVerifySecret 重置当前登录账号谷歌秘钥，成功后清会话。
+func (s *AdminService) AdminUserChangeVerifySecret(ctx context.Context, req *AdminUserChangeVerifySecretReq) (*AdminUserChangeVerifySecretResp, error) {
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+	var user gdbmodel.XAdminUser
+	err := s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.Id, token.UserId)).Take(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errcode.UserNotFound
+	}
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	secret, qrcode := sharkverify.NewSecret("验证码", user.Account)
+	err = s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.Id, token.UserId)).
+		Update(gconst.VerifySecret, secret).Error
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	_ = token.Delete(s.svc)
+	return &AdminUserChangeVerifySecretResp{QRCode: qrcode, Secret: secret}, nil
+}
+
 func (s *AdminService) AdminUserAuth(ctx context.Context, req *AdminUserAuthReq) (*AdminUserAuthResp, error) {
 	token := svc.GetTokenFromContext(ctx)
 	if token == nil {
@@ -185,6 +274,7 @@ func (s *AdminService) getRoleChildren(merchantId int, roleId int) []int {
 	return roleIds
 }
 
+// AdminRoleOptions 下拉选项与列表可见范围一致：自己+下级；仅平台超管可读商户角色。
 func (s *AdminService) AdminRoleOptions(ctx context.Context, req *AdminRoleOptionsReq) (*AdminRoleOptionsResp, error) {
 	token := svc.GetTokenFromContext(ctx)
 	if token == nil {
@@ -209,8 +299,9 @@ func (s *AdminService) AdminRoleOptions(ctx context.Context, req *AdminRoleOptio
 	roles = append(roles, self)
 
 	merchantRoles := []gdbmodel.XAdminRole{}
-	if token.MerchantId == gconst.AdminMerchantId {
-		// 总后台无授权商户裁剪，可读全部商户角色。
+	// 仅平台超管可读商户角色；总后台其他账号即便权限相同也不可见。
+	// 商户根角色 parent_id=0，列表中与超管并列，不挂在超管下级。
+	if s.isPlatformSuperAdmin(token) {
 		db := sharkdb.NewTableWithReq(s.svc.Db.Table(gconst.XAdminRole), req).Ne(gconst.MerchantId, gconst.AdminMerchantId)
 		err := db.Gorm().Find(&merchantRoles).Error
 		if err != nil {
@@ -259,6 +350,7 @@ func (s *AdminService) kickUsersByRoleId(roleId int) {
 	}
 }
 
+// AdminRoleList 按角色管理规则返回可见角色：自己+下级；仅平台超管附加全部商户角色（商户根与超管并列）。
 func (s *AdminService) AdminRoleList(ctx context.Context, req *AdminRoleListReq) (*AdminRoleListResp, error) {
 	token := svc.GetTokenFromContext(ctx)
 	if token == nil {
@@ -277,12 +369,12 @@ func (s *AdminService) AdminRoleList(ctx context.Context, req *AdminRoleListReq)
 			return nil, errcode.UnKnownError.WithData(err.Error())
 		}
 		children := s.getRoleChildren(token.MerchantId, token.RoleId)
-		// 查自己或下级子树；总后台查其他商户角色时跳过同商户下级限制。
+		// 查自己或下级子树；仅平台超管可查其他商户角色子树。
 		if int(root.MerchantID) == token.MerchantId {
 			if int(root.ID) != token.RoleId && !containsInt(children, int(root.ID)) {
 				return nil, errcode.IllegalOperation.WithData("只能查看自己或下级角色")
 			}
-		} else if token.MerchantId != gconst.AdminMerchantId {
+		} else if !s.isPlatformSuperAdmin(token) {
 			return nil, errcode.IllegalOperation.WithData("只能查看本商户角色")
 		}
 		subtreeIds := s.getRoleSubtree(int(root.MerchantID), int(root.ID))
@@ -300,7 +392,8 @@ func (s *AdminService) AdminRoleList(ctx context.Context, req *AdminRoleListReq)
 			}
 			roles = append(roles, own...)
 		}
-		if token.MerchantId == gconst.AdminMerchantId {
+		// 仅平台超管附加全部商户角色；商户超管因 parent_id=0 与超管并列展示，并非超管下级。
+		if s.isPlatformSuperAdmin(token) {
 			var merchantRoles []gdbmodel.XAdminRole
 			err := s.svc.Db.Table(gconst.XAdminRole).
 				Where(sharksql.Neq(gconst.MerchantId, gconst.AdminMerchantId)).
@@ -366,7 +459,8 @@ func (s *AdminService) AdminRoleCreate(ctx context.Context, req *AdminRoleCreate
 		return nil, errcode.IllegalOperation.WithData("上级角色不属于该商户")
 	}
 
-	if err := validateRoleParentScope(token, req.ParentId); err != nil {
+	children := s.getRoleChildren(token.MerchantId, token.RoleId)
+	if err := validateRoleParentScope(token, children, int(parent.MerchantID), req.ParentId, s.isPlatformSuperAdmin(token)); err != nil {
 		return nil, err
 	}
 
@@ -418,12 +512,13 @@ func (s *AdminService) AdminRoleUpdate(ctx context.Context, req *AdminRoleUpdate
 	if err != nil {
 		return nil, errcode.UnKnownError.WithData(err.Error())
 	}
-	if role.RoleName == "超级管理员" {
+	// 平台超级管理员权限由启动时全量树覆盖，禁止任何编辑。
+	if role.RoleName == platformSuperAdminRoleName && int(role.MerchantID) == gconst.AdminMerchantId {
 		return nil, errcode.IllegalOperation.WithData("不能修改超级管理员")
 	}
 
 	children := s.getRoleChildren(token.MerchantId, token.RoleId)
-	if err := validateRoleManageScope(token, children, int(role.MerchantID), int(role.ID), "修改"); err != nil {
+	if err := validateRoleManageScope(token, children, int(role.MerchantID), int(role.ID), "修改", s.isPlatformSuperAdmin(token)); err != nil {
 		return nil, err
 	}
 	if req.MerchantId != nil && *req.MerchantId != int(role.MerchantID) {
@@ -441,19 +536,30 @@ func (s *AdminService) AdminRoleUpdate(ctx context.Context, req *AdminRoleUpdate
 	delete(data, "id")
 
 	if req.RoleData != nil {
-		var parent gdbmodel.XAdminRole
-		err = s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.Id, role.ParentID)).Take(&parent).Error
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errcode.RoleNotFound.WithData("上级角色不存在")
+		// 根角色无上级（商户超管 parent_id=0 与超管并列）；仅清理空节点，启动时仍会按商户全量树裁剪。
+		if role.ParentID == 0 {
+			var childTree []*sharkauth.AuthNode
+			if *req.RoleData != "" {
+				if err := sonic.Unmarshal([]byte(*req.RoleData), &childTree); err != nil {
+					return nil, errcode.InvalidParams.WithData("角色权限数据无效")
+				}
+			}
+			data[gconst.RoleData] = sharkjson.ToJsonString(sharkauth.PruneAuth(childTree))
+		} else {
+			var parent gdbmodel.XAdminRole
+			err = s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.Id, role.ParentID)).Take(&parent).Error
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, errcode.RoleNotFound.WithData("上级角色不存在")
+			}
+			if err != nil {
+				return nil, errcode.UnKnownError.WithData(err.Error())
+			}
+			roleData, pruneErr := pruneRoleDataJSON(parent.RoleData, *req.RoleData)
+			if pruneErr != nil {
+				return nil, pruneErr
+			}
+			data[gconst.RoleData] = roleData
 		}
-		if err != nil {
-			return nil, errcode.UnKnownError.WithData(err.Error())
-		}
-		roleData, pruneErr := pruneRoleDataJSON(parent.RoleData, *req.RoleData)
-		if pruneErr != nil {
-			return nil, pruneErr
-		}
-		data[gconst.RoleData] = roleData
 	}
 	if len(data) == 0 {
 		return &AdminRoleUpdateResp{}, nil
@@ -516,12 +622,12 @@ func (s *AdminService) AdminRoleDelete(ctx context.Context, req *AdminRoleDelete
 	if role.Parent == "" || role.ParentID == 0 {
 		return nil, errcode.IllegalOperation.WithData("不能删除根角色")
 	}
-	if role.RoleName == "超级管理员" {
+	if role.RoleName == platformSuperAdminRoleName && int(role.MerchantID) == gconst.AdminMerchantId {
 		return nil, errcode.IllegalOperation.WithData("不能删除超级管理员")
 	}
 
 	children := s.getRoleChildren(token.MerchantId, token.RoleId)
-	if err := validateRoleManageScope(token, children, int(role.MerchantID), int(role.ID), "删除"); err != nil {
+	if err := validateRoleManageScope(token, children, int(role.MerchantID), int(role.ID), "删除", s.isPlatformSuperAdmin(token)); err != nil {
 		return nil, err
 	}
 
@@ -550,6 +656,7 @@ func (s *AdminService) AdminRoleDelete(ctx context.Context, req *AdminRoleDelete
 	return &AdminRoleDeleteResp{}, nil
 }
 
+// AdminUserList 可见范围与角色一致：自己角色+下级角色下的账号；仅平台超管附加全部商户账号。
 func (s *AdminService) AdminUserList(ctx context.Context, req *AdminUserListReq) (*AdminUserListResp, error) {
 	token := svc.GetTokenFromContext(ctx)
 	if token == nil {
@@ -558,24 +665,26 @@ func (s *AdminService) AdminUserList(ctx context.Context, req *AdminUserListReq)
 	req.MerchantIds = s.svc.TrimMerchantIds(token.MerchantId, req.MerchantIds)
 
 	users := []gdbmodel.XAdminUser{}
-	roleIds := s.getRoleChildren(token.MerchantId, token.RoleId)
+	// 与角色列表相同：自身角色子树（含自己），不含平级/上级。
+	roleIds := s.getRoleSubtree(token.MerchantId, token.RoleId)
 	if len(roleIds) > 0 {
-		var children []gdbmodel.XAdminUser
+		var own []gdbmodel.XAdminUser
 		db := sharkdb.NewTableWithReq(s.svc.Db.Table(gconst.XAdminUser), req).In(gconst.RoleId, roleIds)
-		err := db.Gorm().Find(&children).Error
+		err := db.Gorm().Find(&own).Error
 		if err != nil {
 			return nil, errcode.UnKnownError.WithData(err.Error())
 		}
-		users = append(users, children...)
+		users = append(users, own...)
 	}
-	if token.MerchantId == gconst.AdminMerchantId {
-		var children []gdbmodel.XAdminUser
+	// 与角色可见性一致：仅平台超管可读其他商户账号。
+	if s.isPlatformSuperAdmin(token) {
+		var merchantUsers []gdbmodel.XAdminUser
 		db := sharkdb.NewTableWithReq(s.svc.Db.Table(gconst.XAdminUser), req).Ne(gconst.MerchantId, gconst.AdminMerchantId)
-		err := db.Gorm().Find(&children).Error
+		err := db.Gorm().Find(&merchantUsers).Error
 		if err != nil {
 			return nil, errcode.UnKnownError.WithData(err.Error())
 		}
-		users = append(users, children...)
+		users = append(users, merchantUsers...)
 	}
 
 	uniqueUsers := make(map[int64]gdbmodel.XAdminUser)
@@ -590,7 +699,34 @@ func (s *AdminService) AdminUserList(ctx context.Context, req *AdminUserListReq)
 		return users[i].CreateTime.After(users[j].CreateTime)
 	})
 
-	resp := AdminUserListResp{Data: make([]gdbmodel.XAdminUser, 0)}
+	roleParentByID := map[int64]int32{}
+	if len(users) > 0 {
+		roleIDSet := make([]int, 0)
+		seenRole := map[int]struct{}{}
+		for _, user := range users {
+			rid := int(user.RoleID)
+			if rid <= 0 {
+				continue
+			}
+			if _, ok := seenRole[rid]; ok {
+				continue
+			}
+			seenRole[rid] = struct{}{}
+			roleIDSet = append(roleIDSet, rid)
+		}
+		if len(roleIDSet) > 0 {
+			var roles []gdbmodel.XAdminRole
+			err := s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.In(gconst.Id, roleIDSet)).Find(&roles).Error
+			if err != nil {
+				return nil, errcode.UnKnownError.WithData(err.Error())
+			}
+			for _, role := range roles {
+				roleParentByID[role.ID] = role.ParentID
+			}
+		}
+	}
+
+	resp := AdminUserListResp{Data: make([]AdminUserListItem, 0)}
 	for _, user := range users {
 		if len(req.MerchantIds) > 0 && !containsInt(req.MerchantIds, int(user.MerchantID)) {
 			continue
@@ -600,7 +736,10 @@ func (s *AdminService) AdminUserList(ctx context.Context, req *AdminUserListReq)
 		}
 		user.Password = ""
 		user.VerifySecret = ""
-		resp.Data = append(resp.Data, user)
+		resp.Data = append(resp.Data, AdminUserListItem{
+			XAdminUser:   user,
+			RoleParentID: roleParentByID[int64(user.RoleID)],
+		})
 	}
 	return &resp, nil
 }
@@ -631,6 +770,7 @@ func (s *AdminService) AdminUserCreate(ctx context.Context, req *AdminUserCreate
 	}
 
 	roleIds := s.getRoleChildren(token.MerchantId, token.RoleId)
+	isSuperAdmin := s.isPlatformSuperAdmin(token)
 	var role gdbmodel.XAdminRole
 	err := s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.Id, req.RoleId)).Take(&role).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -645,7 +785,7 @@ func (s *AdminService) AdminUserCreate(ctx context.Context, req *AdminUserCreate
 	if role.MerchantID != int32(req.MerchantId) {
 		return nil, errcode.IllegalOperation.WithData("角色不属于该商户")
 	}
-	if err := validateAdminUserScope(token, roleIds, req.MerchantId, req.RoleId, "添加"); err != nil {
+	if err := validateAdminUserScope(token, roleIds, req.MerchantId, req.RoleId, "添加", isSuperAdmin); err != nil {
 		return nil, err
 	}
 
@@ -689,7 +829,8 @@ func (s *AdminService) AdminUserUpdate(ctx context.Context, req *AdminUserUpdate
 	}
 
 	roleIds := s.getRoleChildren(token.MerchantId, token.RoleId)
-	if err := validateAdminUserScope(token, roleIds, int(user.MerchantID), int(user.RoleID), "修改"); err != nil {
+	isSuperAdmin := s.isPlatformSuperAdmin(token)
+	if err := validateAdminUserScope(token, roleIds, int(user.MerchantID), int(user.RoleID), "修改", isSuperAdmin); err != nil {
 		return nil, err
 	}
 
@@ -712,7 +853,7 @@ func (s *AdminService) AdminUserUpdate(ctx context.Context, req *AdminUserUpdate
 		if merchantId <= 0 || roleId <= 0 {
 			return nil, errcode.InvalidParams.WithData("商户ID和角色ID必须大于0")
 		}
-		if err := validateAdminUserScope(token, roleIds, merchantId, roleId, "修改"); err != nil {
+		if err := validateAdminUserScope(token, roleIds, merchantId, roleId, "修改", isSuperAdmin); err != nil {
 			return nil, err
 		}
 		var role gdbmodel.XAdminRole
@@ -762,7 +903,7 @@ func (s *AdminService) AdminUserDelete(ctx context.Context, req *AdminUserDelete
 	}
 
 	roleIds := s.getRoleChildren(token.MerchantId, token.RoleId)
-	if err := validateAdminUserScope(token, roleIds, int(user.MerchantID), int(user.RoleID), "删除"); err != nil {
+	if err := validateAdminUserScope(token, roleIds, int(user.MerchantID), int(user.RoleID), "删除", s.isPlatformSuperAdmin(token)); err != nil {
 		return nil, err
 	}
 
@@ -789,7 +930,7 @@ func (s *AdminService) AdminUserChangeVerifySecretEx(ctx context.Context, req *A
 	}
 
 	roleIds := s.getRoleChildren(token.MerchantId, token.RoleId)
-	if err := validateAdminUserScope(token, roleIds, int(user.MerchantID), int(user.RoleID), "修改"); err != nil {
+	if err := validateAdminUserScope(token, roleIds, int(user.MerchantID), int(user.RoleID), "修改", s.isPlatformSuperAdmin(token)); err != nil {
 		return nil, err
 	}
 
@@ -800,4 +941,50 @@ func (s *AdminService) AdminUserChangeVerifySecretEx(ctx context.Context, req *A
 	}
 	_ = svc.DeleteToken(s.svc, req.Id)
 	return &AdminUserChangeVerifySecretExResp{QRCode: qrcode, Secret: secret}, nil
+}
+
+// AdminLogList 系统日志分页查询；商户仅本商户，总后台非超管仅总控日志，超管可查全部。
+func (s *AdminService) AdminLogList(ctx context.Context, req *AdminLogListReq) (*AdminLogListResp, error) {
+	token := svc.GetTokenFromContext(ctx)
+	if token == nil {
+		return nil, errcode.UnAuthorized.WithData("未登录")
+	}
+
+	req.MerchantId = s.svc.TrimMerchantId(token.MerchantId, req.MerchantId)
+	if token.MerchantId == gconst.AdminMerchantId && !s.isPlatformSuperAdmin(token) {
+		// 总后台非超管不能看商户操作日志，与角色/账号可见性一致。
+		adminMerchantId := gconst.AdminMerchantId
+		req.MerchantId = &adminMerchantId
+	}
+
+	page := req.Page
+	if page <= 0 {
+		page = 1
+	}
+	pageSize := req.PageSize
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	if pageSize > 200 {
+		pageSize = 200
+	}
+
+	db := sharkdb.NewTableWithReq(s.svc.Db.Table(gconst.XAdminLog), req).Gorm()
+	var total int64
+	if err := db.Count(&total).Error; err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+
+	var rows []gdbmodel.XAdminLog
+	err := db.Order(sharksql.Desc(gconst.CreateTime)).
+		Offset((page - 1) * pageSize).
+		Limit(pageSize).
+		Find(&rows).Error
+	if err != nil {
+		return nil, errcode.UnKnownError.WithData(err.Error())
+	}
+	if rows == nil {
+		rows = []gdbmodel.XAdminLog{}
+	}
+	return &AdminLogListResp{Data: rows, Total: total}, nil
 }

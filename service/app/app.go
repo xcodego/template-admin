@@ -10,7 +10,11 @@ import (
 )
 
 // VerifyApis 需要请求头 Verify-Code 的接口路径，由 api.yaml 的 @验证码 生成。
-var VerifyApis = []string{}
+var VerifyApis = []string{
+	"/v1/AdminUserChangePassword",
+	"/v1/AdminUserChangeVerifySecret",
+	"/v1/AdminUserChangeVerifySecretEx",
+}
 
 type AppService struct {
 	svc  *svc.Context

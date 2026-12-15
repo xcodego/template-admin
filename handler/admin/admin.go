@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/xcodego/shark/sharkutils"
+	"github.com/xcodego/shark/sharkverify"
 )
 
 type AdminHandler struct {
@@ -29,6 +30,9 @@ func (h *AdminHandler) Start() {
 	h.svc.Router.POST("/v1/AdminUserLogin", h.adminUserLogin)
 	h.svc.Router.POST("/v1/AdminUserLogout", h.adminUserLogout)
 	h.svc.Router.POST("/v1/AdminUserAuth", h.adminUserAuth)
+	h.svc.Router.POST("/v1/AdminUserProfile", h.adminUserProfile)
+	h.svc.Router.POST("/v1/AdminUserChangePassword", h.adminUserChangePassword)
+	h.svc.Router.POST("/v1/AdminUserChangeVerifySecret", h.adminUserChangeVerifySecret)
 	h.svc.Router.POST("/v1/AdminRoleOptions", h.adminRoleOptions)
 	h.svc.Router.POST("/v1/AdminRoleList", h.adminRoleList)
 	h.svc.Router.POST("/v1/AdminRoleCreate", h.adminRoleCreate)
@@ -39,6 +43,7 @@ func (h *AdminHandler) Start() {
 	h.svc.Router.POST("/v1/AdminUserUpdate", h.adminUserUpdate)
 	h.svc.Router.POST("/v1/AdminUserDelete", h.adminUserDelete)
 	h.svc.Router.POST("/v1/AdminUserChangeVerifySecretEx", h.adminUserChangeVerifySecretEx)
+	h.svc.Router.POST("/v1/AdminLogList", h.adminLogList)
 }
 
 // @Router /v1/AdminUserLogin [post]
@@ -54,12 +59,8 @@ func (h *AdminHandler) adminUserLogin(c *gin.Context) {
 		c.JSON(http.StatusOK, errcode.InvalidParams.WithData(err.Error()))
 		return
 	}
-	verifyCode := c.Request.Header.Get("Verify-Code")
-	if len(verifyCode) == 0 {
-		c.Error(errcode.VerifyCodeError.WithData("验证码不可为空"))
-		return
-	}
-	ctx := context.WithValue(c.Request.Context(), gconst.VerifyCode, verifyCode)
+	// 登录不加 @验证码（登录前无 Options）；仍要求 Header Verify-Code，由 service 校验是否填写/生产验真。
+	ctx := context.WithValue(c.Request.Context(), gconst.VerifyCode, c.Request.Header.Get("Verify-Code"))
 	ctx = context.WithValue(ctx, gconst.Ip, sharkutils.GetClientIp(c.Request))
 	resp, token, err := h.service.AdminUserLogin(ctx, &req)
 	if err != nil {
@@ -133,6 +134,86 @@ func (h *AdminHandler) adminUserAuth(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// @Router /v1/AdminUserProfile [post]
+// @Tags 基础服务
+// @Summary 获取个人信息
+// @Security ApiKeyAuth
+// @Param body body adminService.AdminUserProfileReq true "请求参数"
+// @Success 200 {object} adminService.AdminUserProfileResp "响应数据"
+func (h *AdminHandler) adminUserProfile(c *gin.Context) {
+	var req adminService.AdminUserProfileReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusOK, errcode.InvalidParams.WithData(err.Error()))
+		return
+	}
+	ctx, ok := h.tokenContext(c)
+	if !ok {
+		return
+	}
+	resp, err := h.service.AdminUserProfile(ctx, &req)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
+}
+
+// @Router /v1/AdminUserChangePassword [post]
+// @Tags 基础服务
+// @Summary 修改登录密码
+// @Security ApiKeyAuth
+// @Param Verify-Code header string true "谷歌验证码"
+// @Param body body adminService.AdminUserChangePasswordReq true "请求参数"
+// @Success 200 {object} adminService.AdminUserChangePasswordResp "响应数据"
+func (h *AdminHandler) adminUserChangePassword(c *gin.Context) {
+	var req adminService.AdminUserChangePasswordReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusOK, errcode.InvalidParams.WithData(err.Error()))
+		return
+	}
+	ctx, ok := h.tokenContext(c)
+	if !ok {
+		return
+	}
+	if !h.checkVerifyCode(c) {
+		return
+	}
+	resp, err := h.service.AdminUserChangePassword(ctx, &req)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
+}
+
+// @Router /v1/AdminUserChangeVerifySecret [post]
+// @Tags 基础服务
+// @Summary 修改自己的验证码秘钥
+// @Security ApiKeyAuth
+// @Param Verify-Code header string true "谷歌验证码"
+// @Param body body adminService.AdminUserChangeVerifySecretReq true "请求参数"
+// @Success 200 {object} adminService.AdminUserChangeVerifySecretResp "响应数据"
+func (h *AdminHandler) adminUserChangeVerifySecret(c *gin.Context) {
+	var req adminService.AdminUserChangeVerifySecretReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusOK, errcode.InvalidParams.WithData(err.Error()))
+		return
+	}
+	ctx, ok := h.tokenContext(c)
+	if !ok {
+		return
+	}
+	if !h.checkVerifyCode(c) {
+		return
+	}
+	resp, err := h.service.AdminUserChangeVerifySecret(ctx, &req)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
+}
+
 func (h *AdminHandler) tokenContext(c *gin.Context) (context.Context, bool) {
 	tk, ok := c.Get(gconst.Token)
 	if !ok {
@@ -145,6 +226,30 @@ func (h *AdminHandler) tokenContext(c *gin.Context) (context.Context, bool) {
 		return nil, false
 	}
 	return context.WithValue(c.Request.Context(), gconst.Token, token), true
+}
+
+// checkVerifyCode 校验 api.yaml @验证码 接口的 Verify-Code；生产且已绑定时验 TOTP。
+func (h *AdminHandler) checkVerifyCode(c *gin.Context) bool {
+	tk, ok := c.Get(gconst.Token)
+	if !ok {
+		c.Error(errcode.UnAuthorized.WithData("未登录"))
+		return false
+	}
+	token, ok := tk.(*svc.Token)
+	if !ok || token == nil {
+		c.Error(errcode.UnAuthorized.WithData("未登录"))
+		return false
+	}
+	verifyCode := c.Request.Header.Get("Verify-Code")
+	if len(verifyCode) == 0 {
+		c.Error(errcode.VerifyCodeError.WithData("未填写验证码"))
+		return false
+	}
+	if len(token.VerifySecret) > 0 && h.svc.Env == gconst.Prod && !sharkverify.VerifyCode(token.VerifySecret, verifyCode) {
+		c.Error(errcode.VerifyCodeError.WithData("验证码错误"))
+		return false
+	}
+	return true
 }
 
 // @Router /v1/AdminRoleOptions [post]
@@ -367,6 +472,7 @@ func (h *AdminHandler) adminUserDelete(c *gin.Context) {
 // @Tags 系统管理
 // @Summary 修改验证码秘钥
 // @Security ApiKeyAuth
+// @Param Verify-Code header string true "谷歌验证码"
 // @Param body body adminService.AdminUserChangeVerifySecretExReq true "请求参数"
 // @Success 200 {object} adminService.AdminUserChangeVerifySecretExResp "响应数据"
 func (h *AdminHandler) adminUserChangeVerifySecretEx(c *gin.Context) {
@@ -379,7 +485,34 @@ func (h *AdminHandler) adminUserChangeVerifySecretEx(c *gin.Context) {
 	if !ok {
 		return
 	}
+	if !h.checkVerifyCode(c) {
+		return
+	}
 	resp, err := h.service.AdminUserChangeVerifySecretEx(ctx, &req)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
+}
+
+// @Router /v1/AdminLogList [post]
+// @Tags 系统管理
+// @Summary 系统日志列表
+// @Security ApiKeyAuth
+// @Param body body adminService.AdminLogListReq true "请求参数"
+// @Success 200 {object} adminService.AdminLogListResp "响应数据"
+func (h *AdminHandler) adminLogList(c *gin.Context) {
+	var req adminService.AdminLogListReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusOK, errcode.InvalidParams.WithData(err.Error()))
+		return
+	}
+	ctx, ok := h.tokenContext(c)
+	if !ok {
+		return
+	}
+	resp, err := h.service.AdminLogList(ctx, &req)
 	if err != nil {
 		c.Error(err)
 		return
