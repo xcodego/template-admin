@@ -2,6 +2,7 @@ main.pid
 main.log
 bin/
 config/config.yaml
+cmd/backup/
 
 # client
 client/node_modules/*
