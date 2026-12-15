@@ -65,8 +65,12 @@ func validateAdminUserScope(token *svc.Token, children []int, merchantId, roleId
 	return errcode.IllegalOperation.WithData("只能" + action + "本商户的账号")
 }
 
-// validateRoleManageScope 同商户仅下级角色；仅平台超管可操作其他商户角色。action 为「修改/删除」用于提示文案。
+// validateRoleManageScope 同商户仅下级角色（不含自己与上级）；仅平台超管可操作其他商户角色。
+// action 为「修改/删除」用于提示文案。
 func validateRoleManageScope(token *svc.Token, children []int, merchantId, roleId int, action string, isSuperAdmin bool) error {
+	if roleId == token.RoleId {
+		return errcode.IllegalOperation.WithData("不能" + action + "自己的角色")
+	}
 	if merchantId == token.MerchantId {
 		if !containsInt(children, roleId) {
 			return errcode.IllegalOperation.WithData("只能" + action + "下级角色")

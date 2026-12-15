@@ -6,6 +6,7 @@ import (
 	"context"
 	"template-admin/errcode"
 	"template-admin/repo"
+	"template-admin/server"
 	"template-admin/svc"
 )
 
@@ -33,8 +34,8 @@ func (s *AppService) Options(ctx context.Context, req *OptionsReq) (*OptionsResp
 	}
 	for _, row := range rows {
 		merchants = append(merchants, OptionItem{
-			Key:   row.MerchantID,
-			Value: row.MerchantName,
+			Key:   row.ID,
+			Value: row.Name,
 		})
 	}
 	return &OptionsResp{
@@ -44,5 +45,6 @@ func (s *AppService) Options(ctx context.Context, req *OptionsReq) (*OptionsResp
 			{Key: gconst.StateEnable, Value: "启用"},
 			{Key: gconst.StateDisable, Value: "禁用"},
 		},
+		MerchantFullAuth: server.MerchantFullAuth,
 	}, nil
 }

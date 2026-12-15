@@ -87,7 +87,7 @@ func (s *AdminService) AdminUserLogin(ctx context.Context, req *AdminUserLoginRe
 	// 商户账号额外校验商户状态，避免禁用商户下账号仍可登录。
 	if user.MerchantID != gconst.AdminMerchantId {
 		var merchant gdbmodel.XMerchant
-		err = s.svc.Db.Where(sharksql.Eq(gconst.MerchantId, user.MerchantID)).Take(&merchant).Error
+		err = s.svc.Db.Table(gconst.XMerchant).Where(sharksql.Eq(gconst.Id, user.MerchantID)).Take(&merchant).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil, errcode.MerchantNotFound
 		}
@@ -470,6 +470,13 @@ func (s *AdminService) AdminRoleCreate(ctx context.Context, req *AdminRoleCreate
 	if err != nil {
 		return nil, err
 	}
+	// 商户角色再按商户全量树封顶，防止父角色误带总后台独有节点后向下扩散。
+	if req.MerchantId != gconst.AdminMerchantId {
+		roleData, err = pruneRoleDataJSON(server.MerchantFullAuth, roleData)
+		if err != nil {
+			return nil, err
+		}
+	}
 	parentName := parent.RoleName
 	if req.Parent != "" {
 		parentName = req.Parent
@@ -542,15 +549,25 @@ func (s *AdminService) AdminRoleUpdate(ctx context.Context, req *AdminRoleUpdate
 	delete(data, "id")
 
 	if req.RoleData != nil {
-		// 根角色无上级（商户超管 parent_id=0 与超管并列）；仅清理空节点，启动时仍会按商户全量树裁剪。
+		var roleData string
+		// 根角色无上级（商户超管 parent_id=0 与超管并列）。
 		if role.ParentID == 0 {
-			var childTree []*sharkauth.AuthNode
-			if *req.RoleData != "" {
-				if err := sonic.Unmarshal([]byte(*req.RoleData), &childTree); err != nil {
-					return nil, errcode.InvalidParams.WithData("角色权限数据无效")
+			if int(role.MerchantID) != gconst.AdminMerchantId {
+				// 商户根角色必须以商户全量树为上限，不能套用总后台树（含「商户管理」）。
+				pruned, pruneErr := pruneRoleDataJSON(server.MerchantFullAuth, *req.RoleData)
+				if pruneErr != nil {
+					return nil, pruneErr
 				}
+				roleData = pruned
+			} else {
+				var childTree []*sharkauth.AuthNode
+				if *req.RoleData != "" {
+					if err := sonic.Unmarshal([]byte(*req.RoleData), &childTree); err != nil {
+						return nil, errcode.InvalidParams.WithData("角色权限数据无效")
+					}
+				}
+				roleData = sharkjson.ToJsonString(sharkauth.PruneAuth(childTree))
 			}
-			data[gconst.RoleData] = sharkjson.ToJsonString(sharkauth.PruneAuth(childTree))
 		} else {
 			var parent gdbmodel.XAdminRole
 			err = s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.Id, role.ParentID)).Take(&parent).Error
@@ -560,12 +577,19 @@ func (s *AdminService) AdminRoleUpdate(ctx context.Context, req *AdminRoleUpdate
 			if err != nil {
 				return nil, errcode.UnKnownError.WithData(err.Error())
 			}
-			roleData, pruneErr := pruneRoleDataJSON(parent.RoleData, *req.RoleData)
+			pruned, pruneErr := pruneRoleDataJSON(parent.RoleData, *req.RoleData)
 			if pruneErr != nil {
 				return nil, pruneErr
 			}
-			data[gconst.RoleData] = roleData
+			roleData = pruned
+			if int(role.MerchantID) != gconst.AdminMerchantId {
+				roleData, pruneErr = pruneRoleDataJSON(server.MerchantFullAuth, roleData)
+				if pruneErr != nil {
+					return nil, pruneErr
+				}
+			}
 		}
+		data[gconst.RoleData] = roleData
 	}
 	if len(data) == 0 {
 		return &AdminRoleUpdateResp{}, nil
@@ -1042,7 +1066,8 @@ func (s *AdminService) MerchantCreate(ctx context.Context, req *MerchantCreateRe
 	if token.MerchantId != gconst.AdminMerchantId {
 		return nil, errcode.IllegalOperation.WithData("仅总后台可管理商户")
 	}
-	if strings.TrimSpace(req.MerchantName) == "" {
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
 		return nil, errcode.InvalidParams.WithData("商户名称不能为空")
 	}
 	if strings.TrimSpace(req.Account) == "" {
@@ -1073,14 +1098,17 @@ func (s *AdminService) MerchantCreate(ctx context.Context, req *MerchantCreateRe
 				continue
 			}
 			createErr := tx.Table(gconst.XMerchant).Create(map[string]any{
-				gconst.MerchantId:   candidate,
-				gconst.MerchantName: strings.TrimSpace(req.MerchantName),
-				gconst.State:        req.State,
-				gconst.Memo:         req.Memo,
+				gconst.Id:    candidate,
+				gconst.Name:  name,
+				gconst.State: req.State,
+				gconst.Memo:  req.Memo,
 			}).Error
 			if createErr == nil {
 				merchantID = candidate
 				break
+			}
+			if sharksql.IsDuplicateKeyError(createErr, "idx_name") {
+				return errcode.MerchantAlreadyExists
 			}
 			if sharksql.IsDuplicateKeyError(createErr) {
 				continue
@@ -1137,9 +1165,9 @@ func (s *AdminService) MerchantCreate(ctx context.Context, req *MerchantCreateRe
 		return nil, errcode.UnKnownError.WithData("商户已创建，但权限同步失败，请重试或联系运维").WithErr(syncErr)
 	}
 	return &MerchantCreateResp{
-		MerchantId: merchantID,
-		QRCode:     qrcode,
-		Secret:     secret,
+		Id:     merchantID,
+		QRCode: qrcode,
+		Secret: secret,
 	}, nil
 }
 
@@ -1152,7 +1180,7 @@ func (s *AdminService) MerchantUpdate(ctx context.Context, req *MerchantUpdateRe
 	if token.MerchantId != gconst.AdminMerchantId {
 		return nil, errcode.IllegalOperation.WithData("仅总后台可管理商户")
 	}
-	if req.MerchantId <= 0 || req.MerchantId == gconst.AdminMerchantId {
+	if req.Id <= 0 || req.Id == gconst.AdminMerchantId {
 		return nil, errcode.InvalidParams.WithData("商户ID无效")
 	}
 	if req.State != nil && *req.State != gconst.StateEnable && *req.State != gconst.StateDisable {
@@ -1160,7 +1188,7 @@ func (s *AdminService) MerchantUpdate(ctx context.Context, req *MerchantUpdateRe
 	}
 
 	var merchant gdbmodel.XMerchant
-	err := s.svc.Db.Table(gconst.XMerchant).Where(sharksql.Eq(gconst.MerchantId, req.MerchantId)).Take(&merchant).Error
+	err := s.svc.Db.Table(gconst.XMerchant).Where(sharksql.Eq(gconst.Id, req.Id)).Take(&merchant).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, errcode.MerchantNotFound
 	}
@@ -1169,12 +1197,12 @@ func (s *AdminService) MerchantUpdate(ctx context.Context, req *MerchantUpdateRe
 	}
 
 	data := map[string]any{}
-	if req.MerchantName != nil {
-		name := strings.TrimSpace(*req.MerchantName)
+	if req.Name != nil {
+		name := strings.TrimSpace(*req.Name)
 		if name == "" {
 			return nil, errcode.InvalidParams.WithData("商户名称不能为空")
 		}
-		data[gconst.MerchantName] = name
+		data[gconst.Name] = name
 	}
 	if req.State != nil {
 		data[gconst.State] = *req.State
@@ -1186,7 +1214,10 @@ func (s *AdminService) MerchantUpdate(ctx context.Context, req *MerchantUpdateRe
 		return &MerchantUpdateResp{}, nil
 	}
 
-	err = s.svc.Db.Table(gconst.XMerchant).Where(sharksql.Eq(gconst.MerchantId, req.MerchantId)).Updates(data).Error
+	err = s.svc.Db.Table(gconst.XMerchant).Where(sharksql.Eq(gconst.Id, req.Id)).Updates(data).Error
+	if sharksql.IsDuplicateKeyError(err, "idx_name") {
+		return nil, errcode.MerchantAlreadyExists
+	}
 	if err != nil {
 		return nil, errcode.UnKnownError.WithData(err.Error())
 	}
@@ -1202,12 +1233,12 @@ func (s *AdminService) MerchantDelete(ctx context.Context, req *MerchantDeleteRe
 	if token.MerchantId != gconst.AdminMerchantId {
 		return nil, errcode.IllegalOperation.WithData("仅总后台可管理商户")
 	}
-	if req.MerchantId <= 0 || req.MerchantId == gconst.AdminMerchantId {
+	if req.Id <= 0 || req.Id == gconst.AdminMerchantId {
 		return nil, errcode.InvalidParams.WithData("商户ID无效")
 	}
 
 	var merchant gdbmodel.XMerchant
-	err := s.svc.Db.Table(gconst.XMerchant).Where(sharksql.Eq(gconst.MerchantId, req.MerchantId)).Take(&merchant).Error
+	err := s.svc.Db.Table(gconst.XMerchant).Where(sharksql.Eq(gconst.Id, req.Id)).Take(&merchant).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, errcode.MerchantNotFound
 	}
@@ -1216,25 +1247,25 @@ func (s *AdminService) MerchantDelete(ctx context.Context, req *MerchantDeleteRe
 	}
 
 	var users []gdbmodel.XAdminUser
-	err = s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.MerchantId, req.MerchantId)).Find(&users).Error
+	err = s.svc.Db.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.MerchantId, req.Id)).Find(&users).Error
 	if err != nil {
 		return nil, errcode.UnKnownError.WithData(err.Error())
 	}
 	var roles []gdbmodel.XAdminRole
-	err = s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.MerchantId, req.MerchantId)).Find(&roles).Error
+	err = s.svc.Db.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.MerchantId, req.Id)).Find(&roles).Error
 	if err != nil {
 		return nil, errcode.UnKnownError.WithData(err.Error())
 	}
 
 	// 先删账号再删角色再删商户，避免残留引用；Redis/会话在事务外清理。
 	err = s.svc.Db.Transaction(func(tx *gorm.DB) error {
-		if delErr := tx.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.MerchantId, req.MerchantId)).Delete(nil).Error; delErr != nil {
+		if delErr := tx.Table(gconst.XAdminUser).Where(sharksql.Eq(gconst.MerchantId, req.Id)).Delete(nil).Error; delErr != nil {
 			return errcode.UnKnownError.WithData(delErr.Error())
 		}
-		if delErr := tx.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.MerchantId, req.MerchantId)).Delete(nil).Error; delErr != nil {
+		if delErr := tx.Table(gconst.XAdminRole).Where(sharksql.Eq(gconst.MerchantId, req.Id)).Delete(nil).Error; delErr != nil {
 			return errcode.UnKnownError.WithData(delErr.Error())
 		}
-		if delErr := tx.Table(gconst.XMerchant).Where(sharksql.Eq(gconst.MerchantId, req.MerchantId)).Delete(nil).Error; delErr != nil {
+		if delErr := tx.Table(gconst.XMerchant).Where(sharksql.Eq(gconst.Id, req.Id)).Delete(nil).Error; delErr != nil {
 			return errcode.UnKnownError.WithData(delErr.Error())
 		}
 		return nil
@@ -1247,7 +1278,7 @@ func (s *AdminService) MerchantDelete(ctx context.Context, req *MerchantDeleteRe
 		_ = svc.DeleteToken(s.svc, int(user.ID))
 	}
 	for _, role := range roles {
-		_ = svc.DeleteRoleAuthFromRedis(s.svc, req.MerchantId, int(role.ID))
+		_ = svc.DeleteRoleAuthFromRedis(s.svc, req.Id, int(role.ID))
 	}
 	return &MerchantDeleteResp{}, nil
 }

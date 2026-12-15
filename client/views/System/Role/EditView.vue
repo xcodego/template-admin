@@ -467,6 +467,26 @@ export default {
 
         // 原fetchRoleByName已废弃不用，见showAuthTree中实现
 
+        // 商户根角色编辑上限：来自 Options.merchant_full_auth，不含总后台「商户管理」。
+        getMerchantFullAuth() {
+            const raw =
+                (this.options && this.options.merchant_full_auth) ||
+                ''
+            if (Array.isArray(raw)) {
+                return JSON.parse(JSON.stringify(raw))
+            }
+            if (typeof raw === 'string' && raw) {
+                try {
+                    const data = JSON.parse(raw)
+                    return Array.isArray(data) ? data : []
+                } catch (e) {
+                    console.error('解析 merchant_full_auth 失败:', e)
+                    return []
+                }
+            }
+            return []
+        },
+
         parseRoleData(role) {
             if (!role) {
                 return []
@@ -495,7 +515,7 @@ export default {
         },
 
         /**
-         * 编辑时如果无父角色，调用 /v1/AdminUserAuth 获取权限数据用于权限展示
+         * 编辑无父角色时：商户根用 merchant_full_auth；总后台根用 AdminUserAuth。
          */
         showAuthTree() {
             this.tree_show = false
@@ -602,30 +622,15 @@ export default {
 
                 let parentRoleId = this.data.parent_id
                 let currentRoleId = this.data.id
-                let merchant_id = this.userinfo.merchant_id
+                const editingMerchantId = Number(
+                    this.data.merchant_id ||
+                    (this.prop_data.item && this.prop_data.item.merchant_id) ||
+                    0
+                )
 
-                // 如果没有父角色，调用 AdminUserAuth 获取 fullAuth 权限
+                // 无父角色：商户根角色用商户全量树封顶；总后台才用当前登录人 AdminUserAuth。
                 if (!parentName || !parentRoleId) {
-                    this.$post(
-                        '/v1/AdminUserAuth',
-                        { merchant_id: merchant_id },
-                        { noloading: true }
-                    )
-                    .then(fullAuthResult => {
-                        // fullAuthResult.data 即为role_data结构
-                        // 优化：确保 role_data 是 json 字符串时也可正确解析为数组
-                        let parentRoleData = []
-                        if (Array.isArray(fullAuthResult.role_data)) {
-                            parentRoleData = fullAuthResult.role_data
-                        } else if (typeof fullAuthResult.role_data === 'string') {
-                            try {
-                                parentRoleData = JSON.parse(fullAuthResult.role_data) || []
-                            } catch (e) {
-                                parentRoleData = []
-                            }
-                        }
-                       
-                        // 依然需要获取当前角色的 role_data
+                    const applyRootCeiling = (parentRoleData) => {
                         if (currentRoleId) {
                             this.$post(
                                 '/v1/AdminRoleList',
@@ -664,12 +669,35 @@ export default {
                                 this.roledata = []
                                 this.renderAuthTree(parentRoleData, [])
                             })
-                        } else {
-                            // 没有当前角色id，也直接全权限给到
-                            this.parentroledata = parentRoleData
-                            this.roledata = []
-                            this.renderAuthTree(parentRoleData, [])
+                            return
                         }
+                        this.parentroledata = parentRoleData
+                        this.roledata = []
+                        this.renderAuthTree(parentRoleData, [])
+                    }
+
+                    if (editingMerchantId && editingMerchantId !== 1) {
+                        applyRootCeiling(this.getMerchantFullAuth())
+                        return
+                    }
+
+                    this.$post(
+                        '/v1/AdminUserAuth',
+                        {},
+                        { noloading: true }
+                    )
+                    .then(fullAuthResult => {
+                        let parentRoleData = []
+                        if (Array.isArray(fullAuthResult.role_data)) {
+                            parentRoleData = fullAuthResult.role_data
+                        } else if (typeof fullAuthResult.role_data === 'string') {
+                            try {
+                                parentRoleData = JSON.parse(fullAuthResult.role_data) || []
+                            } catch (e) {
+                                parentRoleData = []
+                            }
+                        }
+                        applyRootCeiling(parentRoleData)
                     })
                     .catch(err => {
                         console.error('获取全权限失败:', err)

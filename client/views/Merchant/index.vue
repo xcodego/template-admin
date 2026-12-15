@@ -3,7 +3,7 @@
 		<div class="table_header" ref="table_header">
 			<el-form :inline="true" :model="filters">
 				<el-form-item label="">
-					<el-input v-model="filters.merchant_name" placeholder="商户名称" style="width: 160px" clearable />
+					<el-input v-model="filters.name" placeholder="商户名称" style="width: 160px" clearable />
 				</el-form-item>
 				<el-form-item label="">
 					<el-select v-model="filters.state" style="width: 120px" clearable placeholder="状态">
@@ -29,8 +29,8 @@
 		</div>
 		<div class="table_middle" ref="table_middle">
 			<el-table :data="table_data" border class="table" :max-height="table_hight" :highlight-current-row="true">
-				<el-table-column align="center" prop="merchant_id" label="商户ID" width="120" />
-				<el-table-column align="center" prop="merchant_name" label="商户名称" min-width="160" />
+				<el-table-column align="center" prop="id" label="商户ID" width="120" />
+				<el-table-column align="center" prop="name" label="商户名称" min-width="160" />
 				<el-table-column align="center" label="状态" width="100">
 					<template slot-scope="scope">
 						<span :class="StateClass(scope.row.state)">
@@ -110,7 +110,7 @@ export default {
 				password: '',
 			},
 			filters: {
-				merchant_name: '',
+				name: '',
 				state: '',
 			},
 		}
@@ -145,11 +145,11 @@ export default {
 		},
 		DeleteItem(item) {
 			this.$confirm(
-				`删除商户「${item.merchant_name}」将同时删除该商户下全部管理员账号与角色，是否继续？`,
+				`删除商户「${item.name}」将同时删除该商户下全部管理员账号与角色，是否继续？`,
 				'提示',
 				{ type: 'warning' }
 			).then(() => {
-				this.$post('/v1/MerchantDelete', { merchant_id: item.merchant_id }).then(() => {
+				this.$post('/v1/MerchantDelete', { id: item.id }).then(() => {
 					this.$message.success('删除成功')
 					this.$store.dispatch('app/refreshOptions')
 					this.getTableData()
@@ -161,7 +161,7 @@ export default {
 			this.googleAuthData = {
 				qr_code: payload.qr_code || '',
 				secret: payload.secret || '',
-				merchant_id: payload.merchant_id || '',
+				merchant_id: payload.id || '',
 				account: payload.account || '',
 				password: payload.password || '',
 			}

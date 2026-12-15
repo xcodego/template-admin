@@ -73,6 +73,13 @@
 						</span>
 					</template>
 				</el-table-column>
+				<el-table-column align="center" label="状态" width="100">
+					<template slot-scope="scope">
+						<span :class="StateClass(scope.row.state)">
+							{{ StateDisableEnable(scope.row.state) }}
+						</span>
+					</template>
+				</el-table-column>
 				<el-table-column align="center" prop="memo" label="备注" width="160"/>
 				<el-table-column align="center" prop="create_time" label="创建时间" width="160">
 					<template slot-scope="scope">
@@ -373,6 +380,7 @@ export default {
 			return !!row && `${row.role_name}` === '超级管理员' && Number(row.merchant_id) === 1
 		},
 
+		// 只能改下级；自己与上级不可改。平台超管可改商户角色（与超管并列，非其上级）。
 		canEditRole(row) {
 			if (!row || this.isSelfRole(row) || this.isSuperAdminRole(row)) {
 				return false
@@ -384,7 +392,7 @@ export default {
 		},
 
 		canShowEditRole(row) {
-			return !this.isSuperAdminRole(row)
+			return this.canPageEdit && this.canEditRole(row)
 		},
 
 		canViewRole(row) {
@@ -441,6 +449,10 @@ export default {
 		openRoleAuth(row, index) {
 			if (this.isSuperAdminRole(row)) {
 				this.$message.warning('超级管理员权限不可编辑')
+				return
+			}
+			if (!this.canEditRole(row)) {
+				this.$message.warning('只能修改下级角色')
 				return
 			}
 			const item = this.roleList.find(r => `${r.id}` === `${row.id}`);

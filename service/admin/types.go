@@ -203,8 +203,8 @@ type AdminLogListResp struct {
 }
 
 type MerchantListReq struct {
-	MerchantName *string `json:"merchant_name" sql:"merchant_name LIKE ?"` // 商户名称，模糊匹配
-	State        *int    `json:"state" sql:"state = ?"`                   // 状态,1启用,2禁用
+	Name  *string `json:"name" sql:"name LIKE ?"` // 商户名称，模糊匹配
+	State *int    `json:"state" sql:"state = ?"`  // 状态,1启用,2禁用
 }
 
 type MerchantListResp struct {
@@ -212,31 +212,31 @@ type MerchantListResp struct {
 }
 
 type MerchantCreateReq struct {
-	MerchantName string `json:"merchant_name"`        // 商户名称
-	State        int    `json:"state"`                // 状态,1启用,2禁用
-	Memo         string `json:"memo,omitempty"`       // 备注
-	Account      string `json:"account"`              // 商户超管账号
-	Password     string `json:"password,omitempty"`   // 商户超管密码
+	Name     string `json:"name"`                // 商户名称
+	State    int    `json:"state"`               // 状态,1启用,2禁用
+	Memo     string `json:"memo,omitempty"`      // 备注
+	Account  string `json:"account"`             // 商户超管账号
+	Password string `json:"password,omitempty"`  // 商户超管密码
 }
 
 type MerchantCreateResp struct {
-	MerchantId int    `json:"merchant_id"` // 商户ID
-	QRCode     string `json:"qr_code"`     // 超管验证器二维码链接
-	Secret     string `json:"secret"`      // 超管验证器密钥
+	Id     int    `json:"id"`      // 商户ID
+	QRCode string `json:"qr_code"` // 超管验证器二维码链接
+	Secret string `json:"secret"`  // 超管验证器密钥
 }
 
 type MerchantUpdateReq struct {
-	MerchantId   int     `json:"merchant_id"`             // 商户ID
-	MerchantName *string `json:"merchant_name,omitempty"` // 商户名称
-	State        *int    `json:"state,omitempty"`         // 状态,1启用,2禁用
-	Memo         *string `json:"memo,omitempty"`          // 备注
+	Id    int     `json:"id"`              // 商户ID
+	Name  *string `json:"name,omitempty"`  // 商户名称
+	State *int    `json:"state,omitempty"` // 状态,1启用,2禁用
+	Memo  *string `json:"memo,omitempty"`  // 备注
 }
 
 type MerchantUpdateResp struct {
 }
 
 type MerchantDeleteReq struct {
-	MerchantId int `json:"merchant_id"` // 商户ID
+	Id int `json:"id"` // 商户ID
 }
 
 type MerchantDeleteResp struct {

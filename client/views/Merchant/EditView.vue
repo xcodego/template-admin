@@ -9,8 +9,8 @@
 			@open="handleOpenOptimized"
 		>
 			<el-form ref="form" class="merchant-edit-form" :model="data" :rules="formRules" label-width="120px">
-				<el-form-item label="商户名称:" prop="merchant_name">
-					<el-input v-model="data.merchant_name" style="width: 430px" />
+				<el-form-item label="商户名称:" prop="name">
+					<el-input v-model="data.name" style="width: 430px" />
 				</el-form-item>
 
 				<template v-if="prop_data.add">
@@ -54,8 +54,8 @@ export default {
 	data() {
 		return {
 			data: {
-				merchant_id: null,
-				merchant_name: '',
+				id: null,
+				name: '',
 				account: '',
 				password: '',
 				state: 1,
@@ -67,7 +67,7 @@ export default {
 		...mapGetters(['options']),
 		formRules() {
 			const rules = {
-				merchant_name: [{ required: true, message: '请输入商户名称', trigger: 'blur' }],
+				name: [{ required: true, message: '请输入商户名称', trigger: 'blur' }],
 				state: [{ required: true, message: '请选择状态', trigger: 'change' }],
 			}
 			if (this.prop_data && this.prop_data.add) {
@@ -82,8 +82,8 @@ export default {
 			this.handleOpen()
 			if (this.prop_data.add) {
 				this.data = {
-					merchant_id: null,
-					merchant_name: '',
+					id: null,
+					name: '',
 					account: '',
 					password: '',
 					state: 1,
@@ -97,8 +97,8 @@ export default {
 			if (this.prop_data.edit && this.prop_data.item) {
 				const item = this.prop_data.item
 				this.data = {
-					merchant_id: item.merchant_id,
-					merchant_name: item.merchant_name || '',
+					id: item.id,
+					name: item.name || '',
 					account: '',
 					password: '',
 					state: Number(item.state || 1),
@@ -116,8 +116,8 @@ export default {
 
 				if (this.prop_data.edit) {
 					this.$post('/v1/MerchantUpdate', {
-						merchant_id: this.data.merchant_id,
-						merchant_name: this.data.merchant_name,
+						id: this.data.id,
+						name: this.data.name,
 						state: this.data.state,
 						memo: this.data.memo,
 					}).then(() => {
@@ -133,7 +133,7 @@ export default {
 				const account = this.data.account
 				const password = this.data.password
 				this.$post('/v1/MerchantCreate', {
-					merchant_name: this.data.merchant_name,
+					name: this.data.name,
 					account,
 					password,
 					state: this.data.state,
@@ -142,7 +142,7 @@ export default {
 					this.$message.success('添加成功')
 					next(true)
 					this.$emit('created', {
-						merchant_id: res && res.merchant_id,
+						id: res && res.id,
 						qr_code: res && res.qr_code,
 						secret: res && res.secret,
 						account,
