@@ -1,5 +1,90 @@
 basePath: /api
 definitions:
+  adminService.AdminLogListReq:
+    properties:
+      account:
+        description: 管理员账号
+        type: string
+      end_time:
+        description: 结束时间（不含）
+        type: string
+      merchant_id:
+        type: integer
+      page:
+        description: 页码，从 1 起
+        type: integer
+      page_size:
+        description: 每页条数
+        type: integer
+      req_path:
+        description: 请求路径，模糊匹配
+        type: string
+      start_time:
+        description: 开始时间（含）
+        type: string
+    type: object
+  adminService.AdminLogListResp:
+    properties:
+      data:
+        description: 数据列表
+        items:
+          $ref: '#/definitions/gdbmodel.XAdminLog'
+        type: array
+      total:
+        description: 总条数
+        type: integer
+    type: object
+  adminService.AdminRoleCreateReq:
+    properties:
+      memo:
+        description: 备注
+        type: string
+      merchant_id:
+        description: 商户ID，须与父角色一致
+        type: integer
+      parent:
+        description: 上级角色名称（冗余）
+        type: string
+      parent_id:
+        description: 上级角色ID
+        type: integer
+      role_data:
+        description: 权限树 JSON
+        type: string
+      role_name:
+        description: 角色名称
+        type: string
+      state:
+        description: 状态,1启用,2封禁
+        type: integer
+    type: object
+  adminService.AdminRoleCreateResp:
+    type: object
+  adminService.AdminRoleDeleteReq:
+    properties:
+      id:
+        description: 角色业务ID
+        type: integer
+    type: object
+  adminService.AdminRoleDeleteResp:
+    type: object
+  adminService.AdminRoleListReq:
+    properties:
+      merchant_ids:
+        items:
+          type: integer
+        type: array
+      role_id:
+        description: 以该角色为根返回子树（含自身）
+        type: integer
+    type: object
+  adminService.AdminRoleListResp:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/gdbmodel.XAdminRole'
+        type: array
+    type: object
   adminService.AdminRoleOptionsReq:
     properties:
       merchant_id:
@@ -12,6 +97,25 @@ definitions:
           $ref: '#/definitions/adminService.RoleOptionItem'
         type: array
     type: object
+  adminService.AdminRoleUpdateReq:
+    properties:
+      id:
+        description: 角色业务ID
+        type: integer
+      memo:
+        type: string
+      merchant_id:
+        description: 不传则保持原值；不可跨商户改挂
+        type: integer
+      role_data:
+        type: string
+      role_name:
+        type: string
+      state:
+        type: integer
+    type: object
+  adminService.AdminRoleUpdateResp:
+    type: object
   adminService.AdminUserAuthReq:
     type: object
   adminService.AdminUserAuthResp:
@@ -21,6 +125,15 @@ definitions:
         items:
           $ref: '#/definitions/sharkauth.AuthNode'
         type: array
+    type: object
+  adminService.AdminUserChangePasswordReq:
+    properties:
+      new_password:
+        type: string
+      old_password:
+        type: string
+    type: object
+  adminService.AdminUserChangePasswordResp:
     type: object
   adminService.AdminUserChangeVerifySecretExReq:
     properties:
@@ -35,6 +148,15 @@ definitions:
         type: string
       secret:
         description: 验证器密钥
+        type: string
+    type: object
+  adminService.AdminUserChangeVerifySecretReq:
+    type: object
+  adminService.AdminUserChangeVerifySecretResp:
+    properties:
+      qr_code:
+        type: string
+      secret:
         type: string
     type: object
   adminService.AdminUserCreateReq:
@@ -78,16 +200,58 @@ definitions:
     type: object
   adminService.AdminUserDeleteResp:
     type: object
-  adminService.AdminUserListReq:
+  adminService.AdminUserListItem:
     properties:
       account:
         description: 账号
         type: string
-      login_end_time:
-        description: 结束时间
+      auto_id:
+        description: 自增 id
+        type: integer
+      create_time:
+        description: 创建时间
         type: string
-      login_start_time:
-        description: 开始时间
+      id:
+        description: id
+        type: integer
+      login_count:
+        description: 登录次数
+        type: integer
+      login_ip:
+        description: 登录ip
+        type: string
+      login_time:
+        description: 登录时间
+        type: string
+      memo:
+        description: 备注
+        type: string
+      merchant_id:
+        description: 商户id,总后台商户id为空
+        type: integer
+      password:
+        description: 密码
+        type: string
+      role_id:
+        description: 角色 Id
+        type: integer
+      role_name:
+        description: 角色
+        type: string
+      role_parent_id:
+        description: 所属角色的 parent_id，根角色为 0
+        type: integer
+      state:
+        description: 状态 1启用,2禁用
+        type: integer
+      verify_secret:
+        description: 操作谷歌验证码
+        type: string
+    type: object
+  adminService.AdminUserListReq:
+    properties:
+      account:
+        description: 账号
         type: string
       merchant_ids:
         items:
@@ -102,7 +266,7 @@ definitions:
       data:
         description: 数据列表
         items:
-          $ref: '#/definitions/gdbmodel.XAdminUser'
+          $ref: '#/definitions/adminService.AdminUserListItem'
         type: array
     type: object
   adminService.AdminUserLoginReq:
@@ -148,6 +312,33 @@ definitions:
     type: object
   adminService.AdminUserLogoutResp:
     type: object
+  adminService.AdminUserProfileReq:
+    type: object
+  adminService.AdminUserProfileResp:
+    properties:
+      account:
+        type: string
+      create_time:
+        type: string
+      login_count:
+        type: integer
+      login_ip:
+        type: string
+      login_time:
+        type: string
+      memo:
+        type: string
+      merchant_id:
+        type: integer
+      role_id:
+        type: integer
+      role_name:
+        type: string
+      state:
+        type: integer
+      user_id:
+        type: integer
+    type: object
   adminService.AdminUserUpdateReq:
     properties:
       id:
@@ -173,6 +364,22 @@ definitions:
         type: integer
     type: object
   adminService.AdminUserUpdateResp:
+    type: object
+  adminService.MerchantCreateReq:
+    type: object
+  adminService.MerchantCreateResp:
+    type: object
+  adminService.MerchantDeleteReq:
+    type: object
+  adminService.MerchantDeleteResp:
+    type: object
+  adminService.MerchantListReq:
+    type: object
+  adminService.MerchantListResp:
+    type: object
+  adminService.MerchantUpdateReq:
+    type: object
+  adminService.MerchantUpdateResp:
     type: object
   adminService.RoleOptionItem:
     properties:
@@ -218,7 +425,7 @@ definitions:
           type: string
         type: array
     type: object
-  gdbmodel.XAdminUser:
+  gdbmodel.XAdminLog:
     properties:
       account:
         description: 账号
@@ -232,36 +439,53 @@ definitions:
       id:
         description: id
         type: integer
-      login_count:
-        description: 登录次数
+      ip:
+        description: 请求 ip
+        type: string
+      merchant_id:
+        description: 商户 id
         type: integer
-      login_ip:
-        description: 登录ip
+      req_data:
+        description: 请求参数
         type: string
-      login_time:
-        description: 登录时间
+      req_path:
+        description: 请求路径
         type: string
+      user_id:
+        description: 管理员 id
+        type: integer
+    type: object
+  gdbmodel.XAdminRole:
+    properties:
+      auto_id:
+        description: 自增 id
+        type: integer
+      create_time:
+        type: string
+      id:
+        description: id
+        type: integer
       memo:
         description: 备注
         type: string
       merchant_id:
         description: 商户id,总后台商户id为空
         type: integer
-      password:
-        description: 密码
+      parent:
+        description: 上级角色
         type: string
-      role_id:
-        description: 角色 Id
+      parent_id:
+        description: 上级角色 id
         type: integer
+      role_data:
+        description: 角色权限
+        type: string
       role_name:
-        description: 角色
+        description: 角色名称
         type: string
       state:
-        description: 状态 1启用,2禁用
+        description: 状态(1:启用，2:封禁)
         type: integer
-      verify_secret:
-        description: 操作谷歌验证码
-        type: string
     type: object
   sharkauth.AuthNode:
     properties:
@@ -292,6 +516,82 @@ info:
   title: template-admin
   version: "1.0"
 paths:
+  /v1/AdminLogList:
+    post:
+      parameters:
+      - description: 请求参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/adminService.AdminLogListReq'
+      responses:
+        "200":
+          description: 响应数据
+          schema:
+            $ref: '#/definitions/adminService.AdminLogListResp'
+      security:
+      - ApiKeyAuth: []
+      summary: 系统日志列表
+      tags:
+      - 系统管理
+  /v1/AdminRoleCreate:
+    post:
+      parameters:
+      - description: 请求参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/adminService.AdminRoleCreateReq'
+      responses:
+        "200":
+          description: 响应数据
+          schema:
+            $ref: '#/definitions/adminService.AdminRoleCreateResp'
+      security:
+      - ApiKeyAuth: []
+      summary: 创建角色
+      tags:
+      - 系统管理
+  /v1/AdminRoleDelete:
+    post:
+      parameters:
+      - description: 请求参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/adminService.AdminRoleDeleteReq'
+      responses:
+        "200":
+          description: 响应数据
+          schema:
+            $ref: '#/definitions/adminService.AdminRoleDeleteResp'
+      security:
+      - ApiKeyAuth: []
+      summary: 删除角色
+      tags:
+      - 系统管理
+  /v1/AdminRoleList:
+    post:
+      parameters:
+      - description: 请求参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/adminService.AdminRoleListReq'
+      responses:
+        "200":
+          description: 响应数据
+          schema:
+            $ref: '#/definitions/adminService.AdminRoleListResp'
+      security:
+      - ApiKeyAuth: []
+      summary: 角色列表
+      tags:
+      - 系统管理
   /v1/AdminRoleOptions:
     post:
       parameters:
@@ -311,6 +611,25 @@ paths:
       summary: 管理员角色选项
       tags:
       - 基础服务
+  /v1/AdminRoleUpdate:
+    post:
+      parameters:
+      - description: 请求参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/adminService.AdminRoleUpdateReq'
+      responses:
+        "200":
+          description: 响应数据
+          schema:
+            $ref: '#/definitions/adminService.AdminRoleUpdateResp'
+      security:
+      - ApiKeyAuth: []
+      summary: 更新角色
+      tags:
+      - 系统管理
   /v1/AdminUserAuth:
     post:
       parameters:
@@ -330,9 +649,62 @@ paths:
       summary: 获取管理员权限
       tags:
       - 基础服务
+  /v1/AdminUserChangePassword:
+    post:
+      parameters:
+      - description: 谷歌验证码
+        in: header
+        name: Verify-Code
+        required: true
+        type: string
+      - description: 请求参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/adminService.AdminUserChangePasswordReq'
+      responses:
+        "200":
+          description: 响应数据
+          schema:
+            $ref: '#/definitions/adminService.AdminUserChangePasswordResp'
+      security:
+      - ApiKeyAuth: []
+      summary: 修改登录密码
+      tags:
+      - 基础服务
+  /v1/AdminUserChangeVerifySecret:
+    post:
+      parameters:
+      - description: 谷歌验证码
+        in: header
+        name: Verify-Code
+        required: true
+        type: string
+      - description: 请求参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/adminService.AdminUserChangeVerifySecretReq'
+      responses:
+        "200":
+          description: 响应数据
+          schema:
+            $ref: '#/definitions/adminService.AdminUserChangeVerifySecretResp'
+      security:
+      - ApiKeyAuth: []
+      summary: 修改自己的验证码秘钥
+      tags:
+      - 基础服务
   /v1/AdminUserChangeVerifySecretEx:
     post:
       parameters:
+      - description: 谷歌验证码
+        in: header
+        name: Verify-Code
+        required: true
+        type: string
       - description: 请求参数
         in: body
         name: body
@@ -449,6 +821,25 @@ paths:
       summary: 用户登出
       tags:
       - 基础服务
+  /v1/AdminUserProfile:
+    post:
+      parameters:
+      - description: 请求参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/adminService.AdminUserProfileReq'
+      responses:
+        "200":
+          description: 响应数据
+          schema:
+            $ref: '#/definitions/adminService.AdminUserProfileResp'
+      security:
+      - ApiKeyAuth: []
+      summary: 获取个人信息
+      tags:
+      - 基础服务
   /v1/AdminUserUpdate:
     post:
       parameters:
@@ -468,6 +859,82 @@ paths:
       summary: 更新管理员
       tags:
       - 系统管理
+  /v1/MerchantCreate:
+    post:
+      parameters:
+      - description: 请求参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/adminService.MerchantCreateReq'
+      responses:
+        "200":
+          description: 响应数据
+          schema:
+            $ref: '#/definitions/adminService.MerchantCreateResp'
+      security:
+      - ApiKeyAuth: []
+      summary: 创建商户
+      tags:
+      - 商户管理
+  /v1/MerchantDelete:
+    post:
+      parameters:
+      - description: 请求参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/adminService.MerchantDeleteReq'
+      responses:
+        "200":
+          description: 响应数据
+          schema:
+            $ref: '#/definitions/adminService.MerchantDeleteResp'
+      security:
+      - ApiKeyAuth: []
+      summary: 删除商户
+      tags:
+      - 商户管理
+  /v1/MerchantList:
+    post:
+      parameters:
+      - description: 请求参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/adminService.MerchantListReq'
+      responses:
+        "200":
+          description: 响应数据
+          schema:
+            $ref: '#/definitions/adminService.MerchantListResp'
+      security:
+      - ApiKeyAuth: []
+      summary: 商户列表
+      tags:
+      - 商户管理
+  /v1/MerchantUpdate:
+    post:
+      parameters:
+      - description: 请求参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/adminService.MerchantUpdateReq'
+      responses:
+        "200":
+          description: 响应数据
+          schema:
+            $ref: '#/definitions/adminService.MerchantUpdateResp'
+      security:
+      - ApiKeyAuth: []
+      summary: 更新商户
+      tags:
+      - 商户管理
   /v1/Options:
     post:
       parameters:

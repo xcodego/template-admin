@@ -91,7 +91,7 @@ const actions = {
 		commit('SET_AUTH', auth)
 	},
 	refreshOptions({ commit }) {
-		return request.post('/Options', {}, { noloading: true }).then((options) => {
+		return request.post('/v1/Options', {}, { noloading: true }).then((options) => {
 			commit('SET_OPTIONS', options)
 			return options
 		})

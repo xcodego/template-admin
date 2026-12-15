@@ -19,6 +19,18 @@ let routers = [
 		],
 	},
 	{
+		path: '/merchant',
+		component: Layout,
+		meta: { title: '商户管理', icon: 'el-icon-office-building', auth: '商户管理' },
+		children: [
+			{
+				path: 'list',
+				component: () => import('../../views/Merchant/index'),
+				meta: { title: '商户列表', icon: 'el-icon-s-shop', auth: '商户列表' },
+			},
+		],
+	},
+	{
 		path: '/system',
 		component: Layout,
 		meta: { title: '系统管理', icon: 'el-icon-s-tools', auth: '系统管理' },

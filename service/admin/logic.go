@@ -23,6 +23,9 @@ import (
 // platformSuperAdminRoleName 总后台唯一超管角色名；仅此角色可查看/操作全部商户角色。
 const platformSuperAdminRoleName = "超级管理员"
 
+// merchantSuperAdminRoleName 商户根角色名（parent_id=0），与总后台「超级管理员」区分。
+const merchantSuperAdminRoleName = "商户超级管理员"
+
 func containsInt(ids []int, id int) bool {
 	for _, v := range ids {
 		if v == id {

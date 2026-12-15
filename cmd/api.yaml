@@ -18,3 +18,7 @@ apis:
   - admin@/v1/AdminUserDelete@系统管理@删除管理员
   - admin@/v1/AdminUserChangeVerifySecretEx@系统管理@修改验证码秘钥@验证码
   - admin@/v1/AdminLogList@系统管理@系统日志列表
+  - admin@/v1/MerchantList@商户管理@商户列表
+  - admin@/v1/MerchantCreate@商户管理@创建商户
+  - admin@/v1/MerchantUpdate@商户管理@更新商户
+  - admin@/v1/MerchantDelete@商户管理@删除商户

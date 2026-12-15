@@ -16,7 +16,7 @@ var (
 	RoleNotFound     = &sharkerror.Error{Code: 10003, Msg: "角色不存在"}
 	UserDisabled     = &sharkerror.Error{Code: 10004, Msg: "用户已被禁用"}
 	VerifyCodeError  = &sharkerror.Error{Code: 10005, Msg: "验证码错误"}
-	MerchantNotFound = &sharkerror.Error{Code: 10006, Msg: "商户不存在"}
+	MerchantNotFound     = &sharkerror.Error{Code: 10006, Msg: "商户不存在"}
 	MerchantDisabled     = &sharkerror.Error{Code: 10007, Msg: "商户已被禁用"}
 	IllegalOperation     = &sharkerror.Error{Code: 10008, Msg: "非法操作"}
 	AccountAlreadyExists = &sharkerror.Error{Code: 10010, Msg: "账号已存在"}
@@ -24,4 +24,5 @@ var (
 	RoleAlreadyExists    = &sharkerror.Error{Code: 10013, Msg: "角色已存在"}
 	RoleHasChildren      = &sharkerror.Error{Code: 10014, Msg: "角色下仍有子角色"}
 	RoleInUse            = &sharkerror.Error{Code: 10015, Msg: "角色下仍有账号"}
+	MerchantAlreadyExists = &sharkerror.Error{Code: 10016, Msg: "商户已存在"}
 )

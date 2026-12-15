@@ -351,6 +351,20 @@ func (m *Server) initAuth() {
 			}
 		}
 	}
+
+	// DB 裁剪完成后整表灌 Redis，保证发版新增权限点立刻可鉴权。
+	{
+		roles := []*gdbmodel.XAdminRole{}
+		err = m.svc.Db.Table(gconst.XAdminRole).Find(&roles).Error
+		if err != nil {
+			panic(err)
+		}
+		for _, role := range roles {
+			if syncErr := svc.SyncRoleAuthToRedis(m.svc, int(role.MerchantID), int(role.ID), role.RoleData); syncErr != nil {
+				panic(fmt.Errorf("sync role auth merchant=%d role=%d: %w", role.MerchantID, role.ID, syncErr))
+			}
+		}
+	}
 }
 
 // checkAuth 启动后核对：每个已注册 /api 路由都必须出现在权限表中，漏配直接 panic 暴露问题。

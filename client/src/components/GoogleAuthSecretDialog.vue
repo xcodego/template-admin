@@ -15,12 +15,12 @@
 					<div class="info-line">
 						<span class="info-label">商户超管账号</span>
 						<span class="info-colon">: </span>
-						<span class="info-value">{{ merchantAdminAccount }}</span>
+						<span class="info-value">{{ displayAdminAccount }}</span>
 					</div>
 					<div class="info-line">
 						<span class="info-label">密码</span>
 						<span class="info-colon">: </span>
-						<span class="info-value">{{ merchantAdminAccount }}</span>
+						<span class="info-value">{{ displayAdminPassword }}</span>
 					</div>
 				</div>
 				<el-button type="text" class="copy-btn merchant-admin-copy" @click="copyMerchantAdmin">复制</el-button>
@@ -72,6 +72,14 @@ export default {
 			type: [String, Number],
 			default: '',
 		},
+		merchantAdminAccount: {
+			type: String,
+			default: '',
+		},
+		merchantAdminPassword: {
+			type: String,
+			default: '',
+		},
 		merchantCreate: {
 			type: Boolean,
 			default: false,
@@ -86,9 +94,15 @@ export default {
 				this.$emit('update:show', val)
 			},
 		},
-		merchantAdminAccount() {
+		// 优先用创建时填写的账号；未传时兼容旧的 admin_${merchantId} 约定。
+		displayAdminAccount() {
+			if (this.merchantAdminAccount) return this.merchantAdminAccount
 			if (this.merchantId === '' || this.merchantId == null) return ''
 			return `admin_${this.merchantId}`
+		},
+		displayAdminPassword() {
+			if (this.merchantAdminPassword) return this.merchantAdminPassword
+			return this.displayAdminAccount
 		},
 	},
 	methods: {
@@ -102,13 +116,13 @@ export default {
 			this.$message.success('复制成功')
 		},
 		copyMerchantAdmin() {
-			if (!this.merchantAdminAccount) {
+			if (!this.displayAdminAccount) {
 				this.$message.error('复制失败，无数据')
 				return
 			}
 			const text = [
-				`商户超管账号: ${this.merchantAdminAccount}`,
-				`密码: ${this.merchantAdminAccount}`,
+				`商户超管账号: ${this.displayAdminAccount}`,
+				`密码: ${this.displayAdminPassword}`,
 			].join('\n')
 			this.copyToClipboard(text)
 		},

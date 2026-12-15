@@ -10,6 +10,20 @@ import (
 // 总后台与商户拆开，商户树刻意不含「预设角色」等总后台能力。
 var adminAuth = []*sharkauth.AuthNode{
 	{
+		Name: "商户管理",
+		Children: []*sharkauth.AuthNode{
+			{
+				Name: "商户列表",
+				Children: []*sharkauth.AuthNode{
+					{Name: "查看", Urls: []string{"/v1/MerchantList"}},
+					{Name: "新增", Urls: []string{"/v1/MerchantCreate"}},
+					{Name: "修改", Urls: []string{"/v1/MerchantUpdate"}},
+					{Name: "删除", Urls: []string{"/v1/MerchantDelete"}},
+				},
+			},
+		},
+	},
+	{
 		Name: "系统管理",
 		Children: []*sharkauth.AuthNode{
 			{

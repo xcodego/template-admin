@@ -44,6 +44,10 @@ func (h *AdminHandler) Start() {
 	h.svc.Router.POST("/v1/AdminUserDelete", h.adminUserDelete)
 	h.svc.Router.POST("/v1/AdminUserChangeVerifySecretEx", h.adminUserChangeVerifySecretEx)
 	h.svc.Router.POST("/v1/AdminLogList", h.adminLogList)
+	h.svc.Router.POST("/v1/MerchantList", h.merchantList)
+	h.svc.Router.POST("/v1/MerchantCreate", h.merchantCreate)
+	h.svc.Router.POST("/v1/MerchantUpdate", h.merchantUpdate)
+	h.svc.Router.POST("/v1/MerchantDelete", h.merchantDelete)
 }
 
 // @Router /v1/AdminUserLogin [post]
@@ -513,6 +517,102 @@ func (h *AdminHandler) adminLogList(c *gin.Context) {
 		return
 	}
 	resp, err := h.service.AdminLogList(ctx, &req)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
+}
+
+// @Router /v1/MerchantList [post]
+// @Tags 商户管理
+// @Summary 商户列表
+// @Security ApiKeyAuth
+// @Param body body adminService.MerchantListReq true "请求参数"
+// @Success 200 {object} adminService.MerchantListResp "响应数据"
+func (h *AdminHandler) merchantList(c *gin.Context) {
+	var req adminService.MerchantListReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusOK, errcode.InvalidParams.WithData(err.Error()))
+		return
+	}
+	ctx, ok := h.tokenContext(c)
+	if !ok {
+		return
+	}
+	resp, err := h.service.MerchantList(ctx, &req)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
+}
+
+// @Router /v1/MerchantCreate [post]
+// @Tags 商户管理
+// @Summary 创建商户
+// @Security ApiKeyAuth
+// @Param body body adminService.MerchantCreateReq true "请求参数"
+// @Success 200 {object} adminService.MerchantCreateResp "响应数据"
+func (h *AdminHandler) merchantCreate(c *gin.Context) {
+	var req adminService.MerchantCreateReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusOK, errcode.InvalidParams.WithData(err.Error()))
+		return
+	}
+	ctx, ok := h.tokenContext(c)
+	if !ok {
+		return
+	}
+	resp, err := h.service.MerchantCreate(ctx, &req)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
+}
+
+// @Router /v1/MerchantUpdate [post]
+// @Tags 商户管理
+// @Summary 更新商户
+// @Security ApiKeyAuth
+// @Param body body adminService.MerchantUpdateReq true "请求参数"
+// @Success 200 {object} adminService.MerchantUpdateResp "响应数据"
+func (h *AdminHandler) merchantUpdate(c *gin.Context) {
+	var req adminService.MerchantUpdateReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusOK, errcode.InvalidParams.WithData(err.Error()))
+		return
+	}
+	ctx, ok := h.tokenContext(c)
+	if !ok {
+		return
+	}
+	resp, err := h.service.MerchantUpdate(ctx, &req)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
+}
+
+// @Router /v1/MerchantDelete [post]
+// @Tags 商户管理
+// @Summary 删除商户
+// @Security ApiKeyAuth
+// @Param body body adminService.MerchantDeleteReq true "请求参数"
+// @Success 200 {object} adminService.MerchantDeleteResp "响应数据"
+func (h *AdminHandler) merchantDelete(c *gin.Context) {
+	var req adminService.MerchantDeleteReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusOK, errcode.InvalidParams.WithData(err.Error()))
+		return
+	}
+	ctx, ok := h.tokenContext(c)
+	if !ok {
+		return
+	}
+	resp, err := h.service.MerchantDelete(ctx, &req)
 	if err != nil {
 		c.Error(err)
 		return

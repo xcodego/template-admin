@@ -15,6 +15,134 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/v1/AdminLogList": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "系统管理"
+                ],
+                "summary": "系统日志列表",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminLogListReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminLogListResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/AdminRoleCreate": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "系统管理"
+                ],
+                "summary": "创建角色",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminRoleCreateReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminRoleCreateResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/AdminRoleDelete": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "系统管理"
+                ],
+                "summary": "删除角色",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminRoleDeleteReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminRoleDeleteResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/AdminRoleList": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "系统管理"
+                ],
+                "summary": "角色列表",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminRoleListReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminRoleListResp"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/AdminRoleOptions": {
             "post": {
                 "security": [
@@ -42,6 +170,38 @@ const docTemplate = `{
                         "description": "响应数据",
                         "schema": {
                             "$ref": "#/definitions/adminService.AdminRoleOptionsResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/AdminRoleUpdate": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "系统管理"
+                ],
+                "summary": "更新角色",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminRoleUpdateReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminRoleUpdateResp"
                         }
                     }
                 }
@@ -79,6 +239,84 @@ const docTemplate = `{
                 }
             }
         },
+        "/v1/AdminUserChangePassword": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "基础服务"
+                ],
+                "summary": "修改登录密码",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "谷歌验证码",
+                        "name": "Verify-Code",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserChangePasswordReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserChangePasswordResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/AdminUserChangeVerifySecret": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "基础服务"
+                ],
+                "summary": "修改自己的验证码秘钥",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "谷歌验证码",
+                        "name": "Verify-Code",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserChangeVerifySecretReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserChangeVerifySecretResp"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/AdminUserChangeVerifySecretEx": {
             "post": {
                 "security": [
@@ -91,6 +329,13 @@ const docTemplate = `{
                 ],
                 "summary": "修改验证码秘钥",
                 "parameters": [
+                    {
+                        "type": "string",
+                        "description": "谷歌验证码",
+                        "name": "Verify-Code",
+                        "in": "header",
+                        "required": true
+                    },
                     {
                         "description": "请求参数",
                         "name": "body",
@@ -278,6 +523,38 @@ const docTemplate = `{
                 }
             }
         },
+        "/v1/AdminUserProfile": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "基础服务"
+                ],
+                "summary": "获取个人信息",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserProfileReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.AdminUserProfileResp"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/AdminUserUpdate": {
             "post": {
                 "security": [
@@ -305,6 +582,134 @@ const docTemplate = `{
                         "description": "响应数据",
                         "schema": {
                             "$ref": "#/definitions/adminService.AdminUserUpdateResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/MerchantCreate": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "商户管理"
+                ],
+                "summary": "创建商户",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.MerchantCreateReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.MerchantCreateResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/MerchantDelete": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "商户管理"
+                ],
+                "summary": "删除商户",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.MerchantDeleteReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.MerchantDeleteResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/MerchantList": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "商户管理"
+                ],
+                "summary": "商户列表",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.MerchantListReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.MerchantListResp"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/MerchantUpdate": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "tags": [
+                    "商户管理"
+                ],
+                "summary": "更新商户",
+                "parameters": [
+                    {
+                        "description": "请求参数",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/adminService.MerchantUpdateReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "响应数据",
+                        "schema": {
+                            "$ref": "#/definitions/adminService.MerchantUpdateResp"
                         }
                     }
                 }
@@ -344,6 +749,128 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "adminService.AdminLogListReq": {
+            "type": "object",
+            "properties": {
+                "account": {
+                    "description": "管理员账号",
+                    "type": "string"
+                },
+                "end_time": {
+                    "description": "结束时间（不含）",
+                    "type": "string"
+                },
+                "merchant_id": {
+                    "type": "integer"
+                },
+                "page": {
+                    "description": "页码，从 1 起",
+                    "type": "integer"
+                },
+                "page_size": {
+                    "description": "每页条数",
+                    "type": "integer"
+                },
+                "req_path": {
+                    "description": "请求路径，模糊匹配",
+                    "type": "string"
+                },
+                "start_time": {
+                    "description": "开始时间（含）",
+                    "type": "string"
+                }
+            }
+        },
+        "adminService.AdminLogListResp": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "description": "数据列表",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/gdbmodel.XAdminLog"
+                    }
+                },
+                "total": {
+                    "description": "总条数",
+                    "type": "integer"
+                }
+            }
+        },
+        "adminService.AdminRoleCreateReq": {
+            "type": "object",
+            "properties": {
+                "memo": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "merchant_id": {
+                    "description": "商户ID，须与父角色一致",
+                    "type": "integer"
+                },
+                "parent": {
+                    "description": "上级角色名称（冗余）",
+                    "type": "string"
+                },
+                "parent_id": {
+                    "description": "上级角色ID",
+                    "type": "integer"
+                },
+                "role_data": {
+                    "description": "权限树 JSON",
+                    "type": "string"
+                },
+                "role_name": {
+                    "description": "角色名称",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "状态,1启用,2封禁",
+                    "type": "integer"
+                }
+            }
+        },
+        "adminService.AdminRoleCreateResp": {
+            "type": "object"
+        },
+        "adminService.AdminRoleDeleteReq": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "角色业务ID",
+                    "type": "integer"
+                }
+            }
+        },
+        "adminService.AdminRoleDeleteResp": {
+            "type": "object"
+        },
+        "adminService.AdminRoleListReq": {
+            "type": "object",
+            "properties": {
+                "merchant_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "role_id": {
+                    "description": "以该角色为根返回子树（含自身）",
+                    "type": "integer"
+                }
+            }
+        },
+        "adminService.AdminRoleListResp": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/gdbmodel.XAdminRole"
+                    }
+                }
+            }
+        },
         "adminService.AdminRoleOptionsReq": {
             "type": "object",
             "properties": {
@@ -363,6 +890,34 @@ const docTemplate = `{
                 }
             }
         },
+        "adminService.AdminRoleUpdateReq": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "角色业务ID",
+                    "type": "integer"
+                },
+                "memo": {
+                    "type": "string"
+                },
+                "merchant_id": {
+                    "description": "不传则保持原值；不可跨商户改挂",
+                    "type": "integer"
+                },
+                "role_data": {
+                    "type": "string"
+                },
+                "role_name": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "integer"
+                }
+            }
+        },
+        "adminService.AdminRoleUpdateResp": {
+            "type": "object"
+        },
         "adminService.AdminUserAuthReq": {
             "type": "object"
         },
@@ -377,6 +932,20 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "adminService.AdminUserChangePasswordReq": {
+            "type": "object",
+            "properties": {
+                "new_password": {
+                    "type": "string"
+                },
+                "old_password": {
+                    "type": "string"
+                }
+            }
+        },
+        "adminService.AdminUserChangePasswordResp": {
+            "type": "object"
         },
         "adminService.AdminUserChangeVerifySecretExReq": {
             "type": "object",
@@ -396,6 +965,20 @@ const docTemplate = `{
                 },
                 "secret": {
                     "description": "验证器密钥",
+                    "type": "string"
+                }
+            }
+        },
+        "adminService.AdminUserChangeVerifySecretReq": {
+            "type": "object"
+        },
+        "adminService.AdminUserChangeVerifySecretResp": {
+            "type": "object",
+            "properties": {
+                "qr_code": {
+                    "type": "string"
+                },
+                "secret": {
                     "type": "string"
                 }
             }
@@ -458,19 +1041,76 @@ const docTemplate = `{
         "adminService.AdminUserDeleteResp": {
             "type": "object"
         },
-        "adminService.AdminUserListReq": {
+        "adminService.AdminUserListItem": {
             "type": "object",
             "properties": {
                 "account": {
                     "description": "账号",
                     "type": "string"
                 },
-                "login_end_time": {
-                    "description": "结束时间",
+                "auto_id": {
+                    "description": "自增 id",
+                    "type": "integer"
+                },
+                "create_time": {
+                    "description": "创建时间",
                     "type": "string"
                 },
-                "login_start_time": {
-                    "description": "开始时间",
+                "id": {
+                    "description": "id",
+                    "type": "integer"
+                },
+                "login_count": {
+                    "description": "登录次数",
+                    "type": "integer"
+                },
+                "login_ip": {
+                    "description": "登录ip",
+                    "type": "string"
+                },
+                "login_time": {
+                    "description": "登录时间",
+                    "type": "string"
+                },
+                "memo": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "merchant_id": {
+                    "description": "商户id,总后台商户id为空",
+                    "type": "integer"
+                },
+                "password": {
+                    "description": "密码",
+                    "type": "string"
+                },
+                "role_id": {
+                    "description": "角色 Id",
+                    "type": "integer"
+                },
+                "role_name": {
+                    "description": "角色",
+                    "type": "string"
+                },
+                "role_parent_id": {
+                    "description": "所属角色的 parent_id，根角色为 0",
+                    "type": "integer"
+                },
+                "state": {
+                    "description": "状态 1启用,2禁用",
+                    "type": "integer"
+                },
+                "verify_secret": {
+                    "description": "操作谷歌验证码",
+                    "type": "string"
+                }
+            }
+        },
+        "adminService.AdminUserListReq": {
+            "type": "object",
+            "properties": {
+                "account": {
+                    "description": "账号",
                     "type": "string"
                 },
                 "merchant_ids": {
@@ -492,7 +1132,7 @@ const docTemplate = `{
                     "description": "数据列表",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/gdbmodel.XAdminUser"
+                        "$ref": "#/definitions/adminService.AdminUserListItem"
                     }
                 }
             }
@@ -557,6 +1197,47 @@ const docTemplate = `{
         "adminService.AdminUserLogoutResp": {
             "type": "object"
         },
+        "adminService.AdminUserProfileReq": {
+            "type": "object"
+        },
+        "adminService.AdminUserProfileResp": {
+            "type": "object",
+            "properties": {
+                "account": {
+                    "type": "string"
+                },
+                "create_time": {
+                    "type": "string"
+                },
+                "login_count": {
+                    "type": "integer"
+                },
+                "login_ip": {
+                    "type": "string"
+                },
+                "login_time": {
+                    "type": "string"
+                },
+                "memo": {
+                    "type": "string"
+                },
+                "merchant_id": {
+                    "type": "integer"
+                },
+                "role_id": {
+                    "type": "integer"
+                },
+                "role_name": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "integer"
+                },
+                "user_id": {
+                    "type": "integer"
+                }
+            }
+        },
         "adminService.AdminUserUpdateReq": {
             "type": "object",
             "properties": {
@@ -591,6 +1272,30 @@ const docTemplate = `{
             }
         },
         "adminService.AdminUserUpdateResp": {
+            "type": "object"
+        },
+        "adminService.MerchantCreateReq": {
+            "type": "object"
+        },
+        "adminService.MerchantCreateResp": {
+            "type": "object"
+        },
+        "adminService.MerchantDeleteReq": {
+            "type": "object"
+        },
+        "adminService.MerchantDeleteResp": {
+            "type": "object"
+        },
+        "adminService.MerchantListReq": {
+            "type": "object"
+        },
+        "adminService.MerchantListResp": {
+            "type": "object"
+        },
+        "adminService.MerchantUpdateReq": {
+            "type": "object"
+        },
+        "adminService.MerchantUpdateResp": {
             "type": "object"
         },
         "adminService.RoleOptionItem": {
@@ -656,7 +1361,7 @@ const docTemplate = `{
                 }
             }
         },
-        "gdbmodel.XAdminUser": {
+        "gdbmodel.XAdminLog": {
             "type": "object",
             "properties": {
                 "account": {
@@ -675,17 +1380,41 @@ const docTemplate = `{
                     "description": "id",
                     "type": "integer"
                 },
-                "login_count": {
-                    "description": "登录次数",
+                "ip": {
+                    "description": "请求 ip",
+                    "type": "string"
+                },
+                "merchant_id": {
+                    "description": "商户 id",
                     "type": "integer"
                 },
-                "login_ip": {
-                    "description": "登录ip",
+                "req_data": {
+                    "description": "请求参数",
                     "type": "string"
                 },
-                "login_time": {
-                    "description": "登录时间",
+                "req_path": {
+                    "description": "请求路径",
                     "type": "string"
+                },
+                "user_id": {
+                    "description": "管理员 id",
+                    "type": "integer"
+                }
+            }
+        },
+        "gdbmodel.XAdminRole": {
+            "type": "object",
+            "properties": {
+                "auto_id": {
+                    "description": "自增 id",
+                    "type": "integer"
+                },
+                "create_time": {
+                    "type": "string"
+                },
+                "id": {
+                    "description": "id",
+                    "type": "integer"
                 },
                 "memo": {
                     "description": "备注",
@@ -695,25 +1424,25 @@ const docTemplate = `{
                     "description": "商户id,总后台商户id为空",
                     "type": "integer"
                 },
-                "password": {
-                    "description": "密码",
+                "parent": {
+                    "description": "上级角色",
                     "type": "string"
                 },
-                "role_id": {
-                    "description": "角色 Id",
+                "parent_id": {
+                    "description": "上级角色 id",
                     "type": "integer"
                 },
+                "role_data": {
+                    "description": "角色权限",
+                    "type": "string"
+                },
                 "role_name": {
-                    "description": "角色",
+                    "description": "角色名称",
                     "type": "string"
                 },
                 "state": {
-                    "description": "状态 1启用,2禁用",
+                    "description": "状态(1:启用，2:封禁)",
                     "type": "integer"
-                },
-                "verify_secret": {
-                    "description": "操作谷歌验证码",
-                    "type": "string"
                 }
             }
         },
