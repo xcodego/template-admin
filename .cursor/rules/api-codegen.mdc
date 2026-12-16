@@ -1,0 +1,36 @@
+---
+description: 新建 API 必须先改 api.yaml 再经 cmd 生成，禁止手写骨架
+alwaysApply: true
+---
+
+# API 新增：必须走 cmd 生成
+
+## 规则
+
+- **禁止**手写新接口的 handler / service 方法骨架 / Req·Resp / `Start()` 路由注册。
+- 新增或删除接口：先改 [`cmd/api.yaml`](cmd/api.yaml)，再跑生成器；业务逻辑只填生成后的 service 方法体。
+- 生成命令（只生成 API，不编前端）：
+
+```bash
+cd cmd && go run .
+```
+
+## api.yaml 格式
+
+```yaml
+# 模块@路径@分类@说明
+# 可选末尾 @验证码（默认不要加，见 api-verify-code）
+
+# ❌ BAD：直接在 handler/service 里抄一个新接口
+# ✅ GOOD：先写 yaml，再生成
+- admin@/v1/AdminFooList@系统管理@Foo列表
+- admin@/v1/AdminFooCreate@系统管理@创建Foo
+```
+
+生成器会同步：`service/<mod>/types.go`、`service` 方法壳、`handler`、路由、`VerifyApis`、swagger；并从 yaml 移除的接口可按 `codegen:deletable` 清理。
+
+## 生成后还要做
+
+- 在 **service 方法内**实现业务（入参校验、查库、错误码）。
+- 需鉴权的接口：在 [`server/auth.go`](server/auth.go) 权限树补上对应 `Urls`（登录等 `*` 放行除外）。
+- 不要改生成器刚写下的 handler 胶水形态；swagger 的 `@Tags`/`@Summary` 以 yaml 为准，由生成器同步。
