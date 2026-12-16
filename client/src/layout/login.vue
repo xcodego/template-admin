@@ -46,10 +46,10 @@
 								ref="Account"
 								v-model="Account"
 								placeholder="请输入用户名"
-								name="Account"
+								name="username"
 								type="text"
 								tabindex="1"
-								autocomplete="on"
+								autocomplete="username"
 								@keyup.enter.native="handleLogin"
 							/>
 						</div>
@@ -67,9 +67,9 @@
 								v-model="Password"
 								type="password"
 								placeholder="请输入密码"
-								name="Password"
+								name="password"
 								tabindex="2"
-								autocomplete="on"
+								autocomplete="current-password"
 								@keyup.enter.native="handleLogin"
 							/>
 						</div>
@@ -96,12 +96,15 @@
 <script>
 import { isStringAndNotEmpty } from '@/script/utils'
 import request from '@/script/request'
+const ACCOUNT_KEY = 'admin_account'
+const PASSWORD_KEY = 'admin_password'
+
 export default {
 	name: 'Login',
 	data() {
 		return {
-			Account: localStorage.getItem('admin_account'),
-			Password: localStorage.getItem('admin_password'),
+			Account: '',
+			Password: '',
 			loginLoading: false,
 		}
 	},
@@ -109,36 +112,49 @@ export default {
 	created() {
 		// 改密/改秘钥等会留下 verify-code，进登录页必须清掉，否则点登录会直接 return。
 		sessionStorage.removeItem('ret')
+		this.restoreCredentials()
+	},
+	activated() {
+		this.restoreCredentials()
 	},
 	mounted() {
 		// 避免橡皮筋滚动露出 html/body 白底。
 		document.documentElement.classList.add('login-lock')
 		document.body.classList.add('login-lock')
-		if (this.Account == '') {
-			this.$refs.Account.focus()
-		} else if (this.Password == '') {
-			this.$refs.Password.focus()
-		}
+		this.$nextTick(() => {
+			if (!this.Account) {
+				this.$refs.Account && this.$refs.Account.focus()
+			} else if (!this.Password) {
+				this.$refs.Password && this.$refs.Password.focus()
+			}
+		})
 	},
 	destroyed() {
 		document.documentElement.classList.remove('login-lock')
 		document.body.classList.remove('login-lock')
 	},
 	methods: {
+		restoreCredentials() {
+			this.Account = localStorage.getItem(ACCOUNT_KEY) || ''
+			this.Password = localStorage.getItem(PASSWORD_KEY) || ''
+		},
+		rememberCredentials() {
+			localStorage.setItem(ACCOUNT_KEY, this.Account)
+			localStorage.setItem(PASSWORD_KEY, this.Password)
+		},
 		handleLogin() {
 			if (this.loginLoading) return
 			if (!isStringAndNotEmpty(this.Account)) return this.$message.error('请填写账号')
 			if (!isStringAndNotEmpty(this.Password)) return this.$message.error('请填写密码')
 
 			this.loginLoading = true
-			let logindata = {
-				Account: this.Account,
-				Password: this.Password,
+			const logindata = {
+				account: this.Account,
+				password: this.Password,
 			}
 			// Options 需 token，登录成功后再拉。
 			this.$store.dispatch('user/login', logindata).then(() => {
-				localStorage.setItem('admin_account', this.Account)
-				localStorage.setItem('admin_password', this.Password)
+				this.rememberCredentials()
 				this.$message.success('登录成功')
 				request.post('/v1/Options', {}).then((options) => {
 					this.$store.dispatch('app/setOptions', options).then(() => {
