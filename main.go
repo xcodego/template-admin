@@ -1,6 +1,7 @@
 package main
 
 import (
+	"embed"
 	_ "template-admin/docs"
 	"template-admin/router"
 	"template-admin/server"
@@ -8,6 +9,11 @@ import (
 
 	"github.com/xcodego/shark/sharkapp"
 )
+
+// dist 由 build.sh 编译 client 产出，与 client 同级；go build 前须先有产物，否则 embed 失败。
+//
+//go:embed all:dist
+var distFS embed.FS
 
 // @title template-admin
 // @version 1.0
@@ -35,5 +41,5 @@ func main() {
 	}
 	svc := svc.NewContext(app)
 	// Server 必须先于 Router：先挂鉴权分组并 initAuth，再注册业务路由。
-	app.Hunt(server.NewServer(svc), router.NewRouter(svc))
+	app.Hunt(server.NewServer(svc, distFS), router.NewRouter(svc))
 }

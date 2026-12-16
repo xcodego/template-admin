@@ -3,8 +3,11 @@ package main
 import (
 	"fmt"
 	"go/ast"
+	"go/format"
 	"go/token"
+	"os"
 	"path/filepath"
+	"strings"
 )
 
 func ensureServiceSkeleton(fset *token.FileSet, rootDir, module, name, namex string) {
@@ -110,6 +113,7 @@ func ensureReqResp(fset *token.FileSet, rootDir, name, path2 string) {
 	}
 }
 
+// ensureServiceMethod 解析已有 service：已存在则只补 codegen:deletable；缺失才追加空壳。
 func ensureServiceMethod(fset *token.FileSet, rootDir, name, namex, path2 string) {
 	path := filepath.Join(rootDir, "service", name, name+".go")
 	file, err := parseGoFile(fset, path)
@@ -118,34 +122,67 @@ func ensureServiceMethod(fset *token.FileSet, rootDir, name, namex, path2 string
 	}
 	svcType := namex + "Service"
 	if hasFunc(file, svcType, path2) {
+		syncServiceDeletableMarker(fset, path, file, svcType, path2)
 		return
 	}
-	appendDecl(file, &ast.FuncDecl{
-		Recv: &ast.FieldList{List: []*ast.Field{
-			field([]string{"s"}, ptr(ast.NewIdent(svcType))),
-		}},
-		Name: ast.NewIdent(path2),
-		Type: &ast.FuncType{
-			Params: &ast.FieldList{List: []*ast.Field{
-				field([]string{"ctx"}, sel(ast.NewIdent("context"), "Context")),
-				field([]string{"req"}, ptr(ast.NewIdent(path2+"Req"))),
-			}},
-			Results: &ast.FieldList{List: []*ast.Field{
-				{Type: ptr(ast.NewIdent(path2 + "Resp"))},
-				{Type: ast.NewIdent("error")},
-			}},
-		},
-		Body: &ast.BlockStmt{List: []ast.Stmt{
-			&ast.ReturnStmt{Results: []ast.Expr{
-				&ast.UnaryExpr{
-					Op: token.AND,
-					X:  &ast.CompositeLit{Type: ast.NewIdent(path2 + "Resp")},
-				},
-				ast.NewIdent("nil"),
-			}},
-		}},
-	})
-	if err := writeGoFile(fset, path, file); err != nil {
-		panic(err)
+
+	src, err := os.ReadFile(path)
+	if err != nil {
+		panic(fmt.Errorf("read %s: %w", path, err))
+	}
+	out := string(src)
+	if !strings.HasSuffix(out, "\n") {
+		out += "\n"
+	}
+	out += "\n" + defaultServiceMethodSource(namex, path2) + "\n"
+	formatted, err := format.Source([]byte(out))
+	if err != nil {
+		panic(fmt.Errorf("format service %s: %w\n----\n%s", name, err, out))
+	}
+	if err := os.WriteFile(path, formatted, 0o644); err != nil {
+		panic(fmt.Errorf("write %s: %w", path, err))
+	}
+}
+
+func defaultServiceMethodSource(namex, path2 string) string {
+	var b strings.Builder
+	b.WriteString(codegenDeletableComment + "\n")
+	fmt.Fprintf(&b, "func (s *%sService) %s(ctx context.Context, req *%sReq) (*%sResp, error) {\n", namex, path2, path2, path2)
+	fmt.Fprintf(&b, "\treturn &%sResp{}, nil\n", path2)
+	b.WriteString("}")
+	return b.String()
+}
+
+// syncServiceDeletableMarker 给已有且仍在 api.yaml 中的 service 方法补上/去重 codegen:deletable。
+func syncServiceDeletableMarker(fset *token.FileSet, path string, file *ast.File, svcType, path2 string) {
+	fn := findFunc(file, svcType, path2)
+	if fn == nil {
+		return
+	}
+	src, err := os.ReadFile(path)
+	if err != nil {
+		panic(fmt.Errorf("read %s: %w", path, err))
+	}
+	out := string(src)
+	fnStart := fset.Position(fn.Pos()).Offset
+	if fnStart < 0 || fnStart > len(out) {
+		return
+	}
+	start, end := leadingCommentBlock(out, fnStart)
+	doc := ""
+	if start < end {
+		doc = out[start:end]
+	}
+	next := normalizeCodegenDeletableDoc(doc)
+	if next == doc {
+		return
+	}
+	out = out[:start] + next + out[end:]
+	formatted, err := format.Source([]byte(out))
+	if err != nil {
+		panic(fmt.Errorf("format service after marker %s: %w\n----\n%s", path, err, out))
+	}
+	if err := os.WriteFile(path, formatted, 0o644); err != nil {
+		panic(fmt.Errorf("write %s: %w", path, err))
 	}
 }

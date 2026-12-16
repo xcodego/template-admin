@@ -110,6 +110,14 @@ func discoverRemovablePath2(fset *token.FileSet, rootDir, name, namex string, ke
 		if err != nil {
 			panic(fmt.Errorf("parse %s: %w", typesPath, err))
 		}
+		var svcFile *ast.File
+		svcPathForTypes := filepath.Join(rootDir, "service", name, name+".go")
+		if fileExists(svcPathForTypes) {
+			svcFile, err = parseGoFile(fset, svcPathForTypes)
+			if err != nil {
+				panic(fmt.Errorf("parse %s: %w", svcPathForTypes, err))
+			}
+		}
 		for _, typeName := range listTypeNames(file) {
 			path2 := ""
 			switch {
@@ -122,6 +130,12 @@ func discoverRemovablePath2(fset *token.FileSet, rootDir, name, namex string, ke
 			}
 			if keepPath2 != nil {
 				if _, ok := keepPath2[path2]; ok {
+					continue
+				}
+			}
+			if svcFile != nil {
+				fn := findFunc(svcFile, namex+"Service", path2)
+				if fn != nil && !funcHasCodegenDeletable(fn) {
 					continue
 				}
 			}
@@ -197,6 +211,13 @@ func removeServiceAPIs(fset *token.FileSet, rootDir, name, namex string, keepPat
 		if err != nil {
 			panic(fmt.Errorf("parse %s: %w", typesPath, err))
 		}
+		var svcFile *ast.File
+		if fileExists(svcPath) {
+			svcFile, err = parseGoFile(fset, svcPath)
+			if err != nil {
+				panic(fmt.Errorf("parse %s: %w", svcPath, err))
+			}
+		}
 		changed := false
 		for _, typeName := range listTypeNames(file) {
 			path2 := ""
@@ -210,6 +231,13 @@ func removeServiceAPIs(fset *token.FileSet, rootDir, name, namex string, keepPat
 			}
 			if _, ok := keepPath2[path2]; ok {
 				continue
+			}
+			// 对应 service 方法若存在且无 deletable 标记，视为手工维护，保留类型。
+			if svcFile != nil {
+				fn := findFunc(svcFile, svcType, path2)
+				if fn != nil && !funcHasCodegenDeletable(fn) {
+					continue
+				}
 			}
 			if removeTypeDecl(file, typeName) {
 				changed = true
@@ -358,53 +386,14 @@ func listTypeNames(file *ast.File) []string {
 	return names
 }
 
-// isGeneratedServiceMethod 只删除生成器写入的签名：Path2(ctx, *Path2Req) (*Path2Resp, error)
+// isGeneratedServiceMethod 仅删除带 // codegen:deletable 的 service 方法。
 func isGeneratedServiceMethod(file *ast.File, recvType, method string) bool {
-	fn := findFunc(file, recvType, method)
-	if fn == nil || fn.Type == nil || fn.Type.Params == nil || fn.Type.Results == nil {
-		return false
-	}
-	if len(fn.Type.Params.List) != 2 || len(fn.Type.Results.List) != 2 {
-		return false
-	}
-	req := fn.Type.Params.List[1].Type
-	star, ok := req.(*ast.StarExpr)
-	if !ok {
-		return false
-	}
-	ident, ok := star.X.(*ast.Ident)
-	if !ok || ident.Name != method+"Req" {
-		return false
-	}
-	resp := fn.Type.Results.List[0].Type
-	star, ok = resp.(*ast.StarExpr)
-	if !ok {
-		return false
-	}
-	ident, ok = star.X.(*ast.Ident)
-	return ok && ident.Name == method+"Resp"
+	return funcHasCodegenDeletable(findFunc(file, recvType, method))
 }
 
-// isGeneratedHandlerMethod 只删除 gin.Context 入参的处理器方法。
+// isGeneratedHandlerMethod 仅删除带 // codegen:deletable 的 handler 方法。
 func isGeneratedHandlerMethod(file *ast.File, recvType, method string) bool {
-	fn := findFunc(file, recvType, method)
-	if fn == nil || fn.Type == nil || fn.Type.Params == nil {
-		return false
-	}
-	if len(fn.Type.Params.List) != 1 {
-		return false
-	}
-	param := fn.Type.Params.List[0].Type
-	star, ok := param.(*ast.StarExpr)
-	if !ok {
-		return false
-	}
-	selExpr, ok := star.X.(*ast.SelectorExpr)
-	if !ok || selExpr.Sel == nil || selExpr.Sel.Name != "Context" {
-		return false
-	}
-	pkg, ok := selExpr.X.(*ast.Ident)
-	return ok && pkg.Name == "gin"
+	return funcHasCodegenDeletable(findFunc(file, recvType, method))
 }
 
 type sourceSpan struct {

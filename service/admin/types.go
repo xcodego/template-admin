@@ -212,11 +212,11 @@ type MerchantListResp struct {
 }
 
 type MerchantCreateReq struct {
-	Name     string `json:"name"`                // 商户名称
-	State    int    `json:"state"`               // 状态,1启用,2禁用
-	Memo     string `json:"memo,omitempty"`      // 备注
-	Account  string `json:"account"`             // 商户超管账号
-	Password string `json:"password,omitempty"`  // 商户超管密码
+	Name     string `json:"name"`               // 商户名称
+	State    int    `json:"state"`              // 状态,1启用,2禁用
+	Memo     string `json:"memo,omitempty"`     // 备注
+	Account  string `json:"account"`            // 商户超管账号
+	Password string `json:"password,omitempty"` // 商户超管密码
 }
 
 type MerchantCreateResp struct {

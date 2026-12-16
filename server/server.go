@@ -4,9 +4,14 @@ import (
 	"app/gconst"
 	"app/gdbmodel"
 	"bytes"
+	"embed"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"mime"
+	"net/http"
+	"path/filepath"
 	"strings"
 	"template-admin/errcode"
 	"template-admin/svc"
@@ -29,15 +34,18 @@ var MerchantFullAuth string
 // Server 负责 HTTP 中间件、权限表初始化，以及启动期引导超管数据。
 type Server struct {
 	svc *svc.Context
+	// distFS 嵌入的前端构建产物（根目录含 dist/），用于同进程提供管理台页面。
+	distFS embed.FS
 	// adminPathAuth / merchantPathAuth：URL → 所需权限路径；"*" 表示仅校验登录态。
 	// 总后台与商户分两套表，避免商户 token 误用总后台权限节点。
 	adminPathAuth    map[string][]string
 	merchantPathAuth map[string][]string
 }
 
-func NewServer(svc *svc.Context) *Server {
+func NewServer(svc *svc.Context, distFS embed.FS) *Server {
 	return &Server{
-		svc: svc,
+		svc:    svc,
+		distFS: distFS,
 		// 登录实际挂在 GinEngine（无中间件）；仍登记进表是为了让 checkAuth 不误报。
 		// 登出需要有效 token，但不应再要求业务权限点，故用 "*"。
 		adminPathAuth: map[string][]string{
@@ -69,9 +77,60 @@ func (m *Server) Start() {
 	m.svc.Router = m.svc.GinEngine.Group("/api")
 	m.svc.Router.Use(m.auth())
 	m.initAuth()
+	m.serveDist()
 	// Hunt 先 Start Server 再 Start Router；用 goroutine + 短延迟等路由注册完再核对权限表，
 	// 避免在空路由表上误判通过，或阻塞主启动流程。
 	go m.checkAuth()
+}
+
+// serveDist 用嵌入的 dist 提供前端静态资源；未命中文件时回退 index.html，兼容 Vue 路由。
+// 不用 http.FileServer/FileFromFS：它们会对 index.html 发 301 到 ./，在根路径下会坏掉。
+func (m *Server) serveDist() {
+	sub, err := fs.Sub(m.distFS, "dist")
+	if err != nil {
+		panic(fmt.Errorf("embed dist: %w", err))
+	}
+
+	writeFile := func(c *gin.Context, name string) bool {
+		data, err := fs.ReadFile(sub, name)
+		if err != nil {
+			return false
+		}
+		ctype := mime.TypeByExtension(filepath.Ext(name))
+		if ctype == "" {
+			ctype = http.DetectContentType(data)
+		}
+		c.Data(http.StatusOK, ctype, data)
+		return true
+	}
+	serveIndex := func(c *gin.Context) {
+		if !writeFile(c, "index.html") {
+			c.Status(http.StatusNotFound)
+		}
+	}
+
+	m.svc.GinEngine.GET("/", serveIndex)
+	m.svc.GinEngine.NoRoute(func(c *gin.Context) {
+		if c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		path := c.Request.URL.Path
+		// /api、/swagger 由既有路由处理；未匹配时不应落到前端页面。
+		if strings.HasPrefix(path, "/api") || strings.HasPrefix(path, "/swagger") {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		rel := strings.TrimPrefix(path, "/")
+		if rel == "" || rel == "index.html" {
+			serveIndex(c)
+			return
+		}
+		if writeFile(c, rel) {
+			return
+		}
+		serveIndex(c)
+	})
 }
 
 func (m *Server) Stop() {
@@ -79,6 +138,11 @@ func (m *Server) Stop() {
 
 func (m *Server) log() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		// 静态页与资源不记接口日志，避免刷库。
+		if !strings.HasPrefix(c.Request.URL.Path, "/api") {
+			c.Next()
+			return
+		}
 		start := time.Now()
 		var body []byte
 		if c.Request.Body != nil {

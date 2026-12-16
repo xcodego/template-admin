@@ -32,6 +32,7 @@ func NewAdminService(svc *svc.Context, repo *repo.Repo) *AdminService {
 	return &AdminService{svc: svc, repo: repo}
 }
 
+// codegen:deletable
 // AdminUserLogin 校验账号后签发会话；同时返回 Token 供 handler 写入上下文（如写操作日志）。
 func (s *AdminService) AdminUserLogin(ctx context.Context, req *AdminUserLoginReq) (*AdminUserLoginResp, *svc.Token, error) {
 	if req.Account == "" || req.Password == "" {
@@ -132,6 +133,7 @@ func (s *AdminService) AdminUserLogin(ctx context.Context, req *AdminUserLoginRe
 	}, token, nil
 }
 
+// codegen:deletable
 func (s *AdminService) AdminUserLogout(ctx context.Context, req *AdminUserLogoutReq) (*AdminUserLogoutResp, error) {
 	token := svc.GetTokenFromContext(ctx)
 	if token == nil {
@@ -143,6 +145,7 @@ func (s *AdminService) AdminUserLogout(ctx context.Context, req *AdminUserLogout
 	return &AdminUserLogoutResp{}, nil
 }
 
+// codegen:deletable
 // AdminUserProfile 返回当前登录账号资料，供首页展示。
 func (s *AdminService) AdminUserProfile(ctx context.Context, req *AdminUserProfileReq) (*AdminUserProfileResp, error) {
 	token := svc.GetTokenFromContext(ctx)
@@ -172,6 +175,7 @@ func (s *AdminService) AdminUserProfile(ctx context.Context, req *AdminUserProfi
 	}, nil
 }
 
+// codegen:deletable
 // AdminUserChangePassword 修改当前登录账号密码，成功后清会话强制重登。
 func (s *AdminService) AdminUserChangePassword(ctx context.Context, req *AdminUserChangePasswordReq) (*AdminUserChangePasswordResp, error) {
 	if req.OldPassword == "" || req.NewPassword == "" {
@@ -204,6 +208,7 @@ func (s *AdminService) AdminUserChangePassword(ctx context.Context, req *AdminUs
 	return &AdminUserChangePasswordResp{}, nil
 }
 
+// codegen:deletable
 // AdminUserChangeVerifySecret 重置当前登录账号谷歌秘钥，成功后清会话。
 func (s *AdminService) AdminUserChangeVerifySecret(ctx context.Context, req *AdminUserChangeVerifySecretReq) (*AdminUserChangeVerifySecretResp, error) {
 	token := svc.GetTokenFromContext(ctx)
@@ -228,6 +233,7 @@ func (s *AdminService) AdminUserChangeVerifySecret(ctx context.Context, req *Adm
 	return &AdminUserChangeVerifySecretResp{QRCode: qrcode, Secret: secret}, nil
 }
 
+// codegen:deletable
 func (s *AdminService) AdminUserAuth(ctx context.Context, req *AdminUserAuthReq) (*AdminUserAuthResp, error) {
 	token := svc.GetTokenFromContext(ctx)
 	if token == nil {
@@ -276,6 +282,7 @@ func (s *AdminService) getRoleChildren(merchantId int, roleId int) []int {
 	return roleIds
 }
 
+// codegen:deletable
 // AdminRoleOptions 下拉选项与列表可见范围一致：自己+下级；仅平台超管可读商户角色。
 func (s *AdminService) AdminRoleOptions(ctx context.Context, req *AdminRoleOptionsReq) (*AdminRoleOptionsResp, error) {
 	token := svc.GetTokenFromContext(ctx)
@@ -352,6 +359,7 @@ func (s *AdminService) kickUsersByRoleId(roleId int) {
 	}
 }
 
+// codegen:deletable
 // AdminRoleList 按角色管理规则返回可见角色：自己+下级；仅平台超管附加全部商户角色（商户根与超管并列）。
 func (s *AdminService) AdminRoleList(ctx context.Context, req *AdminRoleListReq) (*AdminRoleListResp, error) {
 	token := svc.GetTokenFromContext(ctx)
@@ -424,6 +432,7 @@ func (s *AdminService) AdminRoleList(ctx context.Context, req *AdminRoleListReq)
 	return resp, nil
 }
 
+// codegen:deletable
 func (s *AdminService) AdminRoleCreate(ctx context.Context, req *AdminRoleCreateReq) (*AdminRoleCreateResp, error) {
 	if req.ParentId <= 0 {
 		return nil, errcode.InvalidParams.WithData("上级角色不能为空")
@@ -505,6 +514,7 @@ func (s *AdminService) AdminRoleCreate(ctx context.Context, req *AdminRoleCreate
 	return &AdminRoleCreateResp{}, nil
 }
 
+// codegen:deletable
 func (s *AdminService) AdminRoleUpdate(ctx context.Context, req *AdminRoleUpdateReq) (*AdminRoleUpdateResp, error) {
 	if req.Id <= 0 {
 		return nil, errcode.InvalidParams.WithData("角色Id不能为空")
@@ -642,6 +652,7 @@ func (s *AdminService) AdminRoleUpdate(ctx context.Context, req *AdminRoleUpdate
 	return &AdminRoleUpdateResp{}, nil
 }
 
+// codegen:deletable
 func (s *AdminService) AdminRoleDelete(ctx context.Context, req *AdminRoleDeleteReq) (*AdminRoleDeleteResp, error) {
 	if req.Id <= 0 {
 		return nil, errcode.InvalidParams.WithData("角色Id不能为空")
@@ -700,6 +711,7 @@ func (s *AdminService) AdminRoleDelete(ctx context.Context, req *AdminRoleDelete
 	return &AdminRoleDeleteResp{}, nil
 }
 
+// codegen:deletable
 // AdminUserList 可见范围与角色一致：自己角色+下级角色下的账号；仅平台超管附加全部商户账号。
 func (s *AdminService) AdminUserList(ctx context.Context, req *AdminUserListReq) (*AdminUserListResp, error) {
 	token := svc.GetTokenFromContext(ctx)
@@ -788,6 +800,7 @@ func (s *AdminService) AdminUserList(ctx context.Context, req *AdminUserListReq)
 	return &resp, nil
 }
 
+// codegen:deletable
 func (s *AdminService) AdminUserCreate(ctx context.Context, req *AdminUserCreateReq) (*AdminUserCreateResp, error) {
 	if req.MerchantId == 0 {
 		return nil, errcode.InvalidParams.WithData("商户ID不能为空")
@@ -854,6 +867,7 @@ func (s *AdminService) AdminUserCreate(ctx context.Context, req *AdminUserCreate
 	return &AdminUserCreateResp{QRCode: qrcode, Secret: secret}, nil
 }
 
+// codegen:deletable
 func (s *AdminService) AdminUserUpdate(ctx context.Context, req *AdminUserUpdateReq) (*AdminUserUpdateResp, error) {
 	if req.Id == 0 {
 		return nil, errcode.InvalidParams.WithData("用户Id不能为空")
@@ -932,6 +946,7 @@ func (s *AdminService) AdminUserUpdate(ctx context.Context, req *AdminUserUpdate
 	return &AdminUserUpdateResp{}, nil
 }
 
+// codegen:deletable
 func (s *AdminService) AdminUserDelete(ctx context.Context, req *AdminUserDeleteReq) (*AdminUserDeleteResp, error) {
 	token := svc.GetTokenFromContext(ctx)
 	if token == nil {
@@ -959,6 +974,7 @@ func (s *AdminService) AdminUserDelete(ctx context.Context, req *AdminUserDelete
 	return &AdminUserDeleteResp{}, nil
 }
 
+// codegen:deletable
 func (s *AdminService) AdminUserChangeVerifySecretEx(ctx context.Context, req *AdminUserChangeVerifySecretExReq) (*AdminUserChangeVerifySecretExResp, error) {
 	token := svc.GetTokenFromContext(ctx)
 	if token == nil {
@@ -987,6 +1003,7 @@ func (s *AdminService) AdminUserChangeVerifySecretEx(ctx context.Context, req *A
 	return &AdminUserChangeVerifySecretExResp{QRCode: qrcode, Secret: secret}, nil
 }
 
+// codegen:deletable
 // AdminLogList 系统日志分页查询；商户仅本商户，总后台非超管仅总控日志，超管可查全部。
 func (s *AdminService) AdminLogList(ctx context.Context, req *AdminLogListReq) (*AdminLogListResp, error) {
 	token := svc.GetTokenFromContext(ctx)
@@ -1033,6 +1050,7 @@ func (s *AdminService) AdminLogList(ctx context.Context, req *AdminLogListReq) (
 	return &AdminLogListResp{Data: rows, Total: total}, nil
 }
 
+// codegen:deletable
 // MerchantList 仅总后台可查；返回全部商户，支持名称模糊与状态过滤。
 func (s *AdminService) MerchantList(ctx context.Context, req *MerchantListReq) (*MerchantListResp, error) {
 	token := svc.GetTokenFromContext(ctx)
@@ -1056,6 +1074,7 @@ func (s *AdminService) MerchantList(ctx context.Context, req *MerchantListReq) (
 	return &MerchantListResp{Data: rows}, nil
 }
 
+// codegen:deletable
 // MerchantCreate 创建商户并引导超管：同事务写入商户、商户超管角色（全量商户权限）与超管账号，
 // 验证码秘钥自动生成；事务成功后再灌 Redis，避免商户超管登录后鉴权点为空。
 func (s *AdminService) MerchantCreate(ctx context.Context, req *MerchantCreateReq) (*MerchantCreateResp, error) {
@@ -1171,6 +1190,7 @@ func (s *AdminService) MerchantCreate(ctx context.Context, req *MerchantCreateRe
 	}, nil
 }
 
+// codegen:deletable
 // MerchantUpdate 仅更新商户自身字段，不改动超管账号/角色。
 func (s *AdminService) MerchantUpdate(ctx context.Context, req *MerchantUpdateReq) (*MerchantUpdateResp, error) {
 	token := svc.GetTokenFromContext(ctx)
@@ -1224,6 +1244,7 @@ func (s *AdminService) MerchantUpdate(ctx context.Context, req *MerchantUpdateRe
 	return &MerchantUpdateResp{}, nil
 }
 
+// codegen:deletable
 // MerchantDelete 删除商户时一并清掉该商户下全部管理员账号与角色，并清理 Redis 权限与会话。
 func (s *AdminService) MerchantDelete(ctx context.Context, req *MerchantDeleteReq) (*MerchantDeleteResp, error) {
 	token := svc.GetTokenFromContext(ctx)

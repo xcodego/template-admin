@@ -1267,25 +1267,104 @@
             "type": "object"
         },
         "adminService.MerchantCreateReq": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+                "account": {
+                    "description": "商户超管账号",
+                    "type": "string"
+                },
+                "memo": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "商户名称",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "商户超管密码",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "状态,1启用,2禁用",
+                    "type": "integer"
+                }
+            }
         },
         "adminService.MerchantCreateResp": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "商户ID",
+                    "type": "integer"
+                },
+                "qr_code": {
+                    "description": "超管验证器二维码链接",
+                    "type": "string"
+                },
+                "secret": {
+                    "description": "超管验证器密钥",
+                    "type": "string"
+                }
+            }
         },
         "adminService.MerchantDeleteReq": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "商户ID",
+                    "type": "integer"
+                }
+            }
         },
         "adminService.MerchantDeleteResp": {
             "type": "object"
         },
         "adminService.MerchantListReq": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+                "name": {
+                    "description": "商户名称，模糊匹配",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "状态,1启用,2禁用",
+                    "type": "integer"
+                }
+            }
         },
         "adminService.MerchantListResp": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+                "data": {
+                    "description": "商户列表",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/gdbmodel.XMerchant"
+                    }
+                }
+            }
         },
         "adminService.MerchantUpdateReq": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "商户ID",
+                    "type": "integer"
+                },
+                "memo": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "商户名称",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "状态,1启用,2禁用",
+                    "type": "integer"
+                }
+            }
         },
         "adminService.MerchantUpdateResp": {
             "type": "object"
@@ -1330,6 +1409,10 @@
         "appService.OptionsResp": {
             "type": "object",
             "properties": {
+                "merchant_full_auth": {
+                    "description": "MerchantFullAuth 商户侧权限上限，编辑商户根角色时用，避免套用总后台树（含商户管理）。",
+                    "type": "string"
+                },
                 "merchants": {
                     "description": "商户列表",
                     "type": "array",
@@ -1434,6 +1517,35 @@
                 },
                 "state": {
                     "description": "状态(1:启用，2:封禁)",
+                    "type": "integer"
+                }
+            }
+        },
+        "gdbmodel.XMerchant": {
+            "type": "object",
+            "properties": {
+                "auto_id": {
+                    "description": "自增 id",
+                    "type": "integer"
+                },
+                "create_time": {
+                    "description": "创建时间",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "id",
+                    "type": "integer"
+                },
+                "memo": {
+                    "description": "备注",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "商户名称",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "状态 1启用,2禁用",
                     "type": "integer"
                 }
             }

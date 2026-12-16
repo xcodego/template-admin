@@ -50,6 +50,7 @@ func (h *AdminHandler) Start() {
 	h.svc.Router.POST("/v1/MerchantDelete", h.merchantDelete)
 }
 
+// codegen:deletable
 // @Router /v1/AdminUserLogin [post]
 // @Tags 基础服务
 // @Summary 用户登录
@@ -76,6 +77,7 @@ func (h *AdminHandler) adminUserLogin(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/AdminUserLogout [post]
 // @Tags 基础服务
 // @Summary 用户登出
@@ -107,6 +109,7 @@ func (h *AdminHandler) adminUserLogout(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/AdminUserAuth [post]
 // @Tags 基础服务
 // @Summary 获取管理员权限
@@ -138,6 +141,7 @@ func (h *AdminHandler) adminUserAuth(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/AdminUserProfile [post]
 // @Tags 基础服务
 // @Summary 获取个人信息
@@ -162,6 +166,7 @@ func (h *AdminHandler) adminUserProfile(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/AdminUserChangePassword [post]
 // @Tags 基础服务
 // @Summary 修改登录密码
@@ -190,6 +195,7 @@ func (h *AdminHandler) adminUserChangePassword(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/AdminUserChangeVerifySecret [post]
 // @Tags 基础服务
 // @Summary 修改自己的验证码秘钥
@@ -256,6 +262,7 @@ func (h *AdminHandler) checkVerifyCode(c *gin.Context) bool {
 	return true
 }
 
+// codegen:deletable
 // @Router /v1/AdminRoleOptions [post]
 // @Tags 基础服务
 // @Summary 管理员角色选项
@@ -280,6 +287,7 @@ func (h *AdminHandler) adminRoleOptions(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/AdminRoleList [post]
 // @Tags 系统管理
 // @Summary 角色列表
@@ -304,6 +312,7 @@ func (h *AdminHandler) adminRoleList(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/AdminRoleCreate [post]
 // @Tags 系统管理
 // @Summary 创建角色
@@ -328,6 +337,7 @@ func (h *AdminHandler) adminRoleCreate(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/AdminRoleUpdate [post]
 // @Tags 系统管理
 // @Summary 更新角色
@@ -352,6 +362,7 @@ func (h *AdminHandler) adminRoleUpdate(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/AdminRoleDelete [post]
 // @Tags 系统管理
 // @Summary 删除角色
@@ -376,6 +387,7 @@ func (h *AdminHandler) adminRoleDelete(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/AdminUserList [post]
 // @Tags 系统管理
 // @Summary 管理员列表
@@ -400,6 +412,7 @@ func (h *AdminHandler) adminUserList(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/AdminUserCreate [post]
 // @Tags 系统管理
 // @Summary 创建管理员
@@ -424,6 +437,7 @@ func (h *AdminHandler) adminUserCreate(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/AdminUserUpdate [post]
 // @Tags 系统管理
 // @Summary 更新管理员
@@ -448,6 +462,7 @@ func (h *AdminHandler) adminUserUpdate(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/AdminUserDelete [post]
 // @Tags 系统管理
 // @Summary 删除管理员
@@ -472,6 +487,7 @@ func (h *AdminHandler) adminUserDelete(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/AdminUserChangeVerifySecretEx [post]
 // @Tags 系统管理
 // @Summary 修改验证码秘钥
@@ -500,6 +516,7 @@ func (h *AdminHandler) adminUserChangeVerifySecretEx(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/AdminLogList [post]
 // @Tags 系统管理
 // @Summary 系统日志列表
@@ -524,6 +541,7 @@ func (h *AdminHandler) adminLogList(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/MerchantList [post]
 // @Tags 商户管理
 // @Summary 商户列表
@@ -548,6 +566,7 @@ func (h *AdminHandler) merchantList(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/MerchantCreate [post]
 // @Tags 商户管理
 // @Summary 创建商户
@@ -572,6 +591,7 @@ func (h *AdminHandler) merchantCreate(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/MerchantUpdate [post]
 // @Tags 商户管理
 // @Summary 更新商户
@@ -596,6 +616,7 @@ func (h *AdminHandler) merchantUpdate(c *gin.Context) {
 	c.JSON(http.StatusOK, errcode.Success.WithData(resp))
 }
 
+// codegen:deletable
 // @Router /v1/MerchantDelete [post]
 // @Tags 商户管理
 // @Summary 删除商户

@@ -26,6 +26,7 @@ func (h *AppHandler) Start() {
 	h.svc.Router.POST("/v1/Options", h.options)
 }
 
+// codegen:deletable
 // @Router /v1/Options [post]
 // @Tags 系统
 // @Summary 配置

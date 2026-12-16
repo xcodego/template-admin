@@ -26,6 +26,7 @@ func NewAppService(svc *svc.Context, repo *repo.Repo) *AppService {
 	return &AppService{svc: svc, repo: repo}
 }
 
+// codegen:deletable
 func (s *AppService) Options(ctx context.Context, req *OptionsReq) (*OptionsResp, error) {
 	merchants := make([]OptionItem, 0)
 	var rows []gdbmodel.XMerchant

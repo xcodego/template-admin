@@ -11,8 +11,8 @@ import (
 	"strings"
 )
 
-// ensureHandlerFile 检查并补齐：方法是否存在、Start 是否注册路由；
-// 已存在方法的方法体不改写，但会按 api.yaml 同步 @Tags / @Summary。
+// ensureHandlerFile 解析已有 handler：只补缺失路由/方法；文件不存在才新建。
+// 已存在方法体不改写，仅按 api.yaml 同步 @Tags / @Summary。
 func ensureHandlerFile(fset *token.FileSet, rootDir, module, name string, apis []apiItem) {
 	if len(apis) == 0 {
 		return
@@ -112,7 +112,8 @@ func ensureHandlerFile(fset *token.FileSet, rootDir, module, name string, apis [
 	}
 }
 
-// syncHandlerSwaggerComments 按 api.yaml 同步已有方法上的 @Tags / @Summary，不改方法体。
+// syncHandlerSwaggerComments 按 api.yaml 同步已有方法上的 codegen:deletable / @Tags / @Summary，不改方法体。
+// 会合并函数上方被空行拆开的注释块，并去掉重复的 codegen:deletable。
 func syncHandlerSwaggerComments(fset *token.FileSet, src string, file *ast.File, handlerType string, apis []apiItem) (string, bool) {
 	type spanReplace struct {
 		start, end int
@@ -121,17 +122,24 @@ func syncHandlerSwaggerComments(fset *token.FileSet, src string, file *ast.File,
 	var replaces []spanReplace
 	for _, api := range apis {
 		fn := findFunc(file, handlerType, lowerFirst(api.Path2))
-		if fn == nil || fn.Doc == nil || len(fn.Doc.List) == 0 {
+		if fn == nil {
 			continue
 		}
-		start := fset.Position(fn.Doc.Pos()).Offset
-		end := fset.Position(fn.Doc.End()).Offset
-		if start < 0 || end <= start || end > len(src) {
+		fnStart := fset.Position(fn.Pos()).Offset
+		if fnStart < 0 || fnStart > len(src) {
 			continue
 		}
-		doc := src[start:end]
-		next, ok := rewriteSwaggerTagsSummary(doc, api.Category, api.Desc)
-		if !ok || next == doc {
+		start, end := leadingCommentBlock(src, fnStart)
+		doc := ""
+		if start < end {
+			doc = src[start:end]
+		}
+		next := doc
+		if rewritten, ok := rewriteSwaggerTagsSummary(doc, api.Category, api.Desc); ok {
+			next = rewritten
+		}
+		next = normalizeCodegenDeletableDoc(next)
+		if next == doc {
 			continue
 		}
 		replaces = append(replaces, spanReplace{start: start, end: end, text: next})
@@ -294,6 +302,7 @@ func swaggerCommentBlock(api apiItem, serviceAlias string) string {
 	reqType := api.Path2 + "Req"
 	respType := api.Path2 + "Resp"
 	var b strings.Builder
+	b.WriteString(codegenDeletableComment + "\n")
 	fmt.Fprintf(&b, "// @Router %s [post]\n", route)
 	fmt.Fprintf(&b, "// @Tags %s\n", api.Category)
 	fmt.Fprintf(&b, "// @Summary %s\n", api.Desc)
